@@ -44,5 +44,6 @@ public sealed class VerifiedProjectEventApplicabilityTests
             verifiedContext, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(ApplicabilityStatus.NotApplicable, verifiedResult.Status);
+        Assert.AreEqual(verifiedEvent.Id, verifiedResult.ProjectEventId);
     }
 }
