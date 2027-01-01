@@ -56,3 +56,10 @@ public interface ICalculationResultRepository : IAppendOnlyRepository<NormativPr
     ValueTask<NormativProekt.Core.Domain.Calculations.CalculationResult?> GetByCalculationIdAsync(
         Guid calculationId, CancellationToken cancellationToken = default);
 }
+
+
+public interface IProjectObjectRepository : IRepository<ProjectObject>
+{
+    ValueTask<IReadOnlyList<ProjectObject>> GetByProjectIdAsync(
+        Guid projectId, CancellationToken cancellationToken = default);
+}
