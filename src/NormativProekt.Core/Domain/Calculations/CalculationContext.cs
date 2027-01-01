@@ -13,6 +13,7 @@ public sealed class CalculationContext
 {
     public CalculationContext(
         Project project,
+        ProjectObject projectObject,
         RegulatedObject regulatedObject,
         DateOnly? controlDate,
         IEnumerable<ObjectCharacteristicValue> characteristics,
@@ -21,7 +22,13 @@ public sealed class CalculationContext
         IEnumerable<ProjectEvent>? projectEvents = null)
     {
         ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(projectObject);
         ArgumentNullException.ThrowIfNull(regulatedObject);
+
+        if (projectObject.ProjectId != project.Id || projectObject.RegulatedObjectId != regulatedObject.Id)
+        {
+            throw new ArgumentException("Project-object association does not match the supplied project and object.", nameof(projectObject));
+        }
         ArgumentNullException.ThrowIfNull(characteristics);
         ArgumentNullException.ThrowIfNull(requirementCandidates);
 
@@ -51,6 +58,7 @@ public sealed class CalculationContext
         }
 
         Project = project;
+        ProjectObject = projectObject;
         ProjectId = project.Id;
         RegulatedObject = regulatedObject;
         ControlDate = controlDate;
@@ -61,6 +69,8 @@ public sealed class CalculationContext
     }
 
     public Project Project { get; }
+
+    public ProjectObject ProjectObject { get; }
 
     public Guid ProjectId { get; }
 
