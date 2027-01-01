@@ -46,7 +46,7 @@ public sealed class RequirementApplicabilityEvaluatorTests
         var parentTerritoryId = Guid.NewGuid();
         var objectTerritoryId = Guid.NewGuid();
         var requirement = new NormativeRequirement(
-            Guid.NewGuid(), "required-count", RequirementValueKind.FixedNumeric, numericValue: 10m,
+            Guid.NewGuid(), "required-count", RequirementValueKind.FixedNumeric, RequirementVerificationStatus.Verified, numericValue: 10m,
             territorialScope: RequirementTerritorialScope.TerritoryAndDescendants,
             territoryId: parentTerritoryId);
         var item = new RegulatedObject("building", objectTerritoryId);
@@ -66,7 +66,7 @@ public sealed class RequirementApplicabilityEvaluatorTests
         var temporalId = Guid.NewGuid();
         var provisionId = Guid.NewGuid();
         var requirement = new NormativeRequirement(
-            Guid.NewGuid(), "required-count", RequirementValueKind.FixedNumeric, numericValue: 10m,
+            Guid.NewGuid(), "required-count", RequirementValueKind.FixedNumeric, RequirementVerificationStatus.Verified, numericValue: 10m,
             temporalRuleId: temporalId);
         var temporal = new RequirementTemporalRule(
             requirement.Id, legalTriggerEventTypeCode: "permit-application",
@@ -90,7 +90,7 @@ public sealed class RequirementApplicabilityEvaluatorTests
         var requirementId = Guid.NewGuid();
         var rootId = Guid.NewGuid();
         var requirement = new NormativeRequirement(
-            Guid.NewGuid(), "required-count", RequirementValueKind.FixedNumeric, numericValue: 10m,
+            Guid.NewGuid(), "required-count", RequirementValueKind.FixedNumeric, RequirementVerificationStatus.Verified, numericValue: 10m,
             applicabilityRootGroupId: rootId);
         var condition = new ApplicabilityCondition(
             requirement.Id, "storeys", ConditionOperator.GreaterThanOrEqual,
