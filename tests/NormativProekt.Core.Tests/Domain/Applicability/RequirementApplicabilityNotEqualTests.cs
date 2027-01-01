@@ -11,7 +11,7 @@ public sealed class RequirementApplicabilityNotEqualTests
     public void Evaluate_NumericNotEqualUsesActualInequality()
     {
         var requirement = new NormativeRequirement(
-            Guid.NewGuid(), "count", RequirementValueKind.FixedNumeric, numericValue: 1m,
+            Guid.NewGuid(), "count", RequirementValueKind.FixedNumeric, RequirementVerificationStatus.Verified, numericValue: 1m,
             applicabilityRootGroupId: Guid.NewGuid());
         var rootId = requirement.ApplicabilityRootGroupId!.Value;
         var condition = new ApplicabilityCondition(
