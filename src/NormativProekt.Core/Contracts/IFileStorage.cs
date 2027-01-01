@@ -48,7 +48,7 @@ public sealed record StoredDocumentFile
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        if (fileName.IndexOfAny(['/', '\\\\']) >= 0 || fileName is "." or "..")
+        if (fileName.IndexOfAny(['/', '\\']) >= 0 || fileName is "." or "..")
         {
             throw new ArgumentException("File name must not contain a directory path.", nameof(fileName));
         }
@@ -59,6 +59,7 @@ public sealed record StoredDocumentFile
             throw new ArgumentOutOfRangeException(nameof(length));
         }
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(sha256);
         if (sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
         {
             throw new ArgumentException("SHA-256 must contain exactly 64 hexadecimal characters.", nameof(sha256));
