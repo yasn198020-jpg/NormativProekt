@@ -21,10 +21,8 @@ public interface IAppendOnlyRepository<T> : IReadOnlyRepository<T> where T : cla
 /// <summary>
 /// Persistence contract without physical deletion, preserving historical references.
 /// </summary>
-public interface IRepository<T> : IReadOnlyRepository<T> where T : class
+public interface IRepository<T> : IAppendOnlyRepository<T> where T : class
 {
-    ValueTask AddAsync(T entity, CancellationToken cancellationToken = default);
-
     ValueTask UpdateAsync(T entity, CancellationToken cancellationToken = default);
 }
 
