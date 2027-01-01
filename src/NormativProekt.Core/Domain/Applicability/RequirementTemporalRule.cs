@@ -2,7 +2,8 @@ namespace NormativProekt.Core.Domain.Applicability;
 
 /// <summary>
 /// Describes the known calendar validity and optional legal event trigger
-/// for one requirement. It does not infer a trigger from dates.
+/// for one requirement. ValidFrom and ValidThrough are inclusive; no legal
+/// trigger is inferred from dates.
 /// </summary>
 public sealed class RequirementTemporalRule
 {
