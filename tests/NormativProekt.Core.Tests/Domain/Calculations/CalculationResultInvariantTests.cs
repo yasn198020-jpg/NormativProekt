@@ -19,6 +19,23 @@ public sealed class CalculationResultInvariantTests
     }
 
     [TestMethod]
+    public void ConfirmedResult_AcceptsSourcedAppliedEvidence()
+    {
+        var record = new CalculationRecord(
+            Guid.NewGuid(), Guid.NewGuid(), "module", "1.0", "1.0",
+            DateTimeOffset.UtcNow, CalculationOutcomeStatus.Confirmed, "Подтверждённый результат");
+        var value = new CalculationResultValue(
+            record.Id, "required-count", CalculationValueType.Number, numberValue: 20m, unitCode: "place");
+        var evidence = new CalculationEvidence(
+            record.Id, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            CalculationEvidenceRole.AppliedRequirement, sourceId: Guid.NewGuid());
+
+        var result = new CalculationResult(record, [value], [], [evidence], []);
+
+        Assert.AreEqual(CalculationOutcomeStatus.Confirmed, result.Record.Status);
+    }
+
+    [TestMethod]
     public void ConfirmedResult_RejectsBlockingWarning()
     {
         var record = new CalculationRecord(
