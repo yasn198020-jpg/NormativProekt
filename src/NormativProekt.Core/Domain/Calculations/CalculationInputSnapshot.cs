@@ -1,3 +1,5 @@
+using NormativProekt.Core.Domain.Objects;
+
 namespace NormativProekt.Core.Domain.Calculations;
 
 /// <summary>
@@ -10,7 +12,7 @@ public sealed class CalculationInputSnapshot
         Guid calculationId,
         string code,
         CalculationValueType valueType,
-        string origin,
+        CharacteristicValueOrigin origin,
         string? textValue = null,
         decimal? numberValue = null,
         bool? booleanValue = null,
@@ -25,7 +27,10 @@ public sealed class CalculationInputSnapshot
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        ArgumentException.ThrowIfNullOrWhiteSpace(origin);
+        if (!Enum.IsDefined(origin))
+        {
+            throw new ArgumentOutOfRangeException(nameof(origin));
+        }
 
         if (!Enum.IsDefined(valueType))
         {
@@ -63,7 +68,7 @@ public sealed class CalculationInputSnapshot
 
         CalculationId = calculationId;
         Code = code.Trim();
-        Origin = origin.Trim();
+        Origin = origin;
         ValueType = valueType;
         TextValue = textValue;
         NumberValue = numberValue;
@@ -79,7 +84,7 @@ public sealed class CalculationInputSnapshot
 
     public string Code { get; }
 
-    public string Origin { get; }
+    public CharacteristicValueOrigin Origin { get; }
 
     public CalculationValueType ValueType { get; }
 
