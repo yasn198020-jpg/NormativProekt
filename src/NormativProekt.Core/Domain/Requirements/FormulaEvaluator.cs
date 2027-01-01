@@ -112,5 +112,7 @@ public sealed class FormulaEvaluator
         };
     }
 
-    private sealed class FormulaEvaluationException(string message) : Exception(message);
+    private sealed class FormulaEvaluationException(string message) : Exception(message)
+    {
+    }
 }
