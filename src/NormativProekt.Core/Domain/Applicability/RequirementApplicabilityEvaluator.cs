@@ -139,7 +139,8 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         }
 
         var activeGroups = new HashSet<Guid>();
-        var result = EvaluateGroup(rootId.Value, groups, conditions, context.Characteristics, activeGroups);
+        var knownAbsent = context.KnownAbsentCharacteristicCodes.ToHashSet(StringComparer.Ordinal);
+        var result = EvaluateGroup(rootId.Value, groups, conditions, context.Characteristics, knownAbsent, activeGroups);
         return result switch
         {
             ConditionEvaluation.Applicable => (ApplicabilityStatus.Applicable, "Все необходимые условия применимости выполнены."),
@@ -153,6 +154,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         IReadOnlyDictionary<Guid, Requirements.ApplicabilityConditionGroup> groups,
         IReadOnlyDictionary<Guid, Requirements.ApplicabilityCondition> conditions,
         IReadOnlyList<Objects.ObjectCharacteristicValue> characteristics,
+        IReadOnlySet<string> knownAbsentCharacteristicCodes,
         HashSet<Guid> activeGroups)
     {
         if (!groups.TryGetValue(groupId, out var group) || !activeGroups.Add(groupId))
@@ -169,12 +171,12 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
                 return ConditionEvaluation.Uncertain;
             }
 
-            results.Add(EvaluateCondition(condition, characteristics));
+            results.Add(EvaluateCondition(condition, characteristics, knownAbsentCharacteristicCodes));
         }
 
         foreach (var childGroupId in group.ChildGroupIds)
         {
-            results.Add(EvaluateGroup(childGroupId, groups, conditions, characteristics, activeGroups));
+            results.Add(EvaluateGroup(childGroupId, groups, conditions, characteristics, knownAbsentCharacteristicCodes, activeGroups));
         }
 
         activeGroups.Remove(groupId);
@@ -193,11 +195,21 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
 
     private static ConditionEvaluation EvaluateCondition(
         Requirements.ApplicabilityCondition condition,
-        IReadOnlyList<Objects.ObjectCharacteristicValue> characteristics)
+        IReadOnlyList<Objects.ObjectCharacteristicValue> characteristics,
+        IReadOnlySet<string> knownAbsentCharacteristicCodes)
     {
         var matches = characteristics
             .Where(x => string.Equals(x.CharacteristicCode, condition.CharacteristicCode, StringComparison.Ordinal))
             .ToArray();
+
+        if (matches.Length == 0)
+        {
+            if (!knownAbsentCharacteristicCodes.Contains(condition.CharacteristicCode))
+                return ConditionEvaluation.Uncertain;
+
+            return condition.Operator == Requirements.ConditionOperator.DoesNotExist
+                ? ConditionEvaluation.Applicable : ConditionEvaluation.NotApplicable;
+        }
 
         if (matches.Length != 1)
         {
