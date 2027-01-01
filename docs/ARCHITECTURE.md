@@ -93,23 +93,20 @@ Infrastructure реализует контракты, определённые �
 4. `NormativProekt.App` связывает Core, Infrastructure и подключаемые модули и предоставляет пользовательский интерфейс.
 5. Тестовые проекты ссылаются на проверяемые проекты и не становятся зависимостью производственного кода.
 
-Упрощённая схема:
+Упрощённая схема (стрелка направлена от проекта-потребителя к проекту, на который он ссылается):
 
 ```text
-                  NormativProekt.App (WPF / MVVM)
-                    /          |           \
-                   v           v            v
-                Core   Infrastructure   Modules.Parking
-                  ^           |            |
-                  |           |            |
-                  +-----------+------------+
-                  Контракты Core реализуются
-                  инфраструктурой и модулями
+NormativProekt.App
+    |------> NormativProekt.Core
+    |------> NormativProekt.Infrastructure ------> NormativProekt.Core
+    \------> Modules.Parking --------------------> NormativProekt.Core
 
-       Core.Tests          Parking.Tests
+NormativProekt.Core.Tests ------> NormativProekt.Core
+Modules.Parking.Tests ----------> Modules.Parking
+                         \------> NormativProekt.Core
 ```
 
-Стрелка зависимости направлена от потребителя к проекту, на который он ссылается. Infrastructure и Parking реализуют контракты Core; Core не знает об их конкретных реализациях.
+App ссылается на необходимые реализации, чтобы собрать приложение. Infrastructure и Parking ссылаются на Core и реализуют его контракты; Core не знает об их конкретных реализациях.
 
 ## 5. Подключение расчётных модулей
 
