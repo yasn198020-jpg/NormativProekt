@@ -272,7 +272,10 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
             status,
             reason,
             assessedAt,
-            evidenceProvisionIds: evidenceProvisionId.HasValue ? [evidenceProvisionId.Value] : []);
+            evidenceProvisionIds: evidenceProvisionId.HasValue
+                && evidenceProvisionId.Value != context.Requirement.ProvisionId
+                    ? [context.Requirement.ProvisionId, evidenceProvisionId.Value]
+                    : [context.Requirement.ProvisionId]);
 
     private enum ConditionEvaluation
     {
