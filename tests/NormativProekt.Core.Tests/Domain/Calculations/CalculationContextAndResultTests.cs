@@ -1,5 +1,6 @@
 using NormativProekt.Core.Domain.Calculations;
 using NormativProekt.Core.Domain.Objects;
+using NormativProekt.Core.Domain.Projects;
 
 namespace NormativProekt.Core.Tests.Domain.Calculations;
 
@@ -15,7 +16,7 @@ public sealed class CalculationContextAndResultTests
             numberValue: 100m, unitCode: "m2");
 
         var context = new CalculationContext(
-            Guid.NewGuid(), item, new DateOnly(2027, 1, 1),
+            new Project("Test"), item, new DateOnly(2027, 1, 1),
             [characteristic], []);
 
         Assert.AreEqual(item.Id, context.RegulatedObject.Id);
@@ -32,7 +33,7 @@ public sealed class CalculationContextAndResultTests
             numberValue: 100m);
 
         Assert.ThrowsExactly<ArgumentException>(() => new CalculationContext(
-            Guid.NewGuid(), item, null, [otherValue], []));
+            new Project("Test"), item, null, [otherValue], []));
     }
 
     [TestMethod]
