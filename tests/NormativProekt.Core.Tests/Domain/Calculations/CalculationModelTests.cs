@@ -1,4 +1,5 @@
 using NormativProekt.Core.Domain.Calculations;
+using NormativProekt.Core.Domain.Projects;
 
 namespace NormativProekt.Core.Tests.Domain.Calculations;
 
@@ -11,11 +12,15 @@ public sealed class CalculationModelTests
         var time = new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.FromHours(3));
         var record = new CalculationRecord(
             Guid.NewGuid(), Guid.NewGuid(), "parking", "1.0.0", "1.0.0",
-            time, CalculationOutcomeStatus.Preliminary, "Предварительный результат");
+            time, CalculationOutcomeStatus.Preliminary, "Предварительный результат",
+            NormativePlanningMode.FutureRequirements, new DateOnly(2027, 1, 1), new DateOnly(2028, 1, 1));
 
         Assert.AreEqual(time.ToUniversalTime(), record.CalculatedAtUtc);
         Assert.AreEqual("parking", record.ModuleCode);
         Assert.AreEqual(CalculationOutcomeStatus.Preliminary, record.Status);
+        Assert.AreEqual(NormativePlanningMode.FutureRequirements, record.NormativePlanningMode);
+        Assert.AreEqual(new DateOnly(2027, 1, 1), record.ControlDate);
+        Assert.AreEqual(new DateOnly(2028, 1, 1), record.PlanningDate);
     }
 
     [TestMethod]
