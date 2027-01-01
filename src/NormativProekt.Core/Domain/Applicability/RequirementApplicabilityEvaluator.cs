@@ -85,6 +85,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         }
 
         DateOnly? relevantDate = context.ControlDate;
+        Guid? legalTriggerEventId = null;
         if (rule.LegalTriggerEventTypeCode is not null)
         {
             var matchingEvents = context.ProjectEvents
@@ -100,12 +101,13 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
             }
 
             relevantDate = matchingEvents[0].ActualDate;
+            legalTriggerEventId = matchingEvents[0].Id;
         }
 
         if ((rule.ValidFrom.HasValue || rule.ValidThrough.HasValue) && !relevantDate.HasValue)
         {
             return (ApplicabilityStatus.Uncertain, "Не задана дата для проверки периода действия требования.",
-                rule.LegalTriggerProvisionId, null);
+                rule.LegalTriggerProvisionId, legalTriggerEventId);
         }
 
         if (relevantDate.HasValue
@@ -113,12 +115,11 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
                 || (rule.ValidThrough.HasValue && relevantDate.Value > rule.ValidThrough.Value)))
         {
             return (ApplicabilityStatus.NotApplicable, "Требование не действует на выбранную юридически значимую дату.",
-                rule.LegalTriggerProvisionId,
-            rule.LegalTriggerEventTypeCode is null ? null : context.ProjectEvents.Single(x => string.Equals(x.EventTypeCode, rule.LegalTriggerEventTypeCode, StringComparison.Ordinal)).Id);
+                rule.LegalTriggerProvisionId, legalTriggerEventId);
         }
 
         return (ApplicabilityStatus.Applicable, "Временные условия требования выполнены.",
-            rule.LegalTriggerProvisionId);
+            rule.LegalTriggerProvisionId, legalTriggerEventId);
     }
 
     private static (ApplicabilityStatus Status, string Reason) EvaluateConditions(
