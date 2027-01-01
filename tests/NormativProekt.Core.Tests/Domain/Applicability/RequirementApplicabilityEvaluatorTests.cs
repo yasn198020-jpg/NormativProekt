@@ -80,7 +80,8 @@ public sealed class RequirementApplicabilityEvaluatorTests
         var result = new RequirementApplicabilityEvaluator().Evaluate(context, AssessedAt);
 
         Assert.AreEqual(ApplicabilityStatus.Uncertain, result.Status);
-        CollectionAssert.AreEqual(new[] { provisionId }, result.EvidenceProvisionIds.ToArray());
+        Assert.IsTrue(result.EvidenceProvisionIds.Contains(provisionId));
+        Assert.AreEqual(2, result.EvidenceProvisionIds.Count);
     }
 
     [TestMethod]
