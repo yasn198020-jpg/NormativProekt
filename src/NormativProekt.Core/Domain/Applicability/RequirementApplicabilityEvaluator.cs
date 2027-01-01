@@ -1,10 +1,11 @@
+using NormativProekt.Core.Contracts;
 namespace NormativProekt.Core.Domain.Applicability;
 
 /// <summary>
 /// Evaluates generic territory, temporal and characteristic conditions.
 /// Missing or ambiguous facts produce Uncertain rather than an assumed result.
 /// </summary>
-public sealed class RequirementApplicabilityEvaluator
+public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilityEvaluator
 {
     public RequirementApplicabilityAssessment Evaluate(
         RequirementApplicabilityContext context,
