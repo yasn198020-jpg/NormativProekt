@@ -20,7 +20,8 @@ public sealed class RequirementApplicabilityContext
         IEnumerable<ProjectEvent> projectEvents,
         IEnumerable<ApplicabilityCondition> conditions,
         IEnumerable<ApplicabilityConditionGroup> conditionGroups,
-        RequirementTemporalRule? temporalRule = null)
+        RequirementTemporalRule? temporalRule = null,
+        IEnumerable<string>? knownAbsentCharacteristicCodes = null)
     {
         if (projectId == Guid.Empty)
         {
@@ -50,6 +51,18 @@ public sealed class RequirementApplicabilityContext
         if (territoryPathComplete && !territoryItems.Contains(regulatedObject.TerritoryId))
         {
             throw new ArgumentException("A complete territory path must contain the object's territory.", nameof(territoryPathIds));
+        }
+
+        var absentCodes = knownAbsentCharacteristicCodes?.Select(x =>
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(x);
+            return x.Trim();
+        }).ToArray() ?? [];
+        if (absentCodes.Distinct(StringComparer.Ordinal).Count() != absentCodes.Length
+            || absentCodes.Any(code => characteristicItems.Any(value =>
+                string.Equals(value.CharacteristicCode, code, StringComparison.Ordinal))))
+        {
+            throw new ArgumentException("Known-absent characteristic codes must be unique and cannot also have supplied values.", nameof(knownAbsentCharacteristicCodes));
         }
 
         var eventItems = projectEvents.ToArray();
@@ -89,6 +102,7 @@ public sealed class RequirementApplicabilityContext
         RegulatedObject = regulatedObject;
         ControlDate = controlDate;
         Characteristics = Array.AsReadOnly(characteristicItems);
+        KnownAbsentCharacteristicCodes = Array.AsReadOnly(absentCodes);
         TerritoryPathIds = Array.AsReadOnly(territoryItems);
         TerritoryPathComplete = territoryPathComplete;
         ProjectEvents = Array.AsReadOnly(eventItems);
@@ -106,6 +120,8 @@ public sealed class RequirementApplicabilityContext
     public DateOnly? ControlDate { get; }
 
     public IReadOnlyList<ObjectCharacteristicValue> Characteristics { get; }
+
+    public IReadOnlyList<string> KnownAbsentCharacteristicCodes { get; }
 
     public IReadOnlyList<Guid> TerritoryPathIds { get; }
 
