@@ -15,11 +15,14 @@ public sealed class CalculationContextAndResultTests
             item.Id, "area", CharacteristicValueType.Number, CharacteristicValueOrigin.UserInput,
             numberValue: 100m, unitCode: "m2");
 
+        var project = new Project("Test");
+        var projectObject = new ProjectObject(project.Id, item.Id);
         var context = new CalculationContext(
-            new Project("Test"), item, new DateOnly(2027, 1, 1),
+            project, projectObject, item, new DateOnly(2027, 1, 1),
             [characteristic], []);
 
         Assert.AreEqual(item.Id, context.RegulatedObject.Id);
+        Assert.AreEqual(project.Id, context.ProjectObject.ProjectId);
         Assert.AreEqual(1, context.Characteristics.Count);
         Assert.AreEqual(new DateOnly(2027, 1, 1), context.ControlDate);
     }
@@ -32,8 +35,10 @@ public sealed class CalculationContextAndResultTests
             Guid.NewGuid(), "area", CharacteristicValueType.Number, CharacteristicValueOrigin.UserInput,
             numberValue: 100m);
 
+        var project = new Project("Test");
+        var projectObject = new ProjectObject(project.Id, item.Id);
         Assert.ThrowsExactly<ArgumentException>(() => new CalculationContext(
-            new Project("Test"), item, null, [otherValue], []));
+            project, projectObject, item, null, [otherValue], []));
     }
 
     [TestMethod]
