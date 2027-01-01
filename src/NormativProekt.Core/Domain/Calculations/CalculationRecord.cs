@@ -1,3 +1,5 @@
+using NormativProekt.Core.Domain.Projects;
+
 namespace NormativProekt.Core.Domain.Calculations;
 
 /// <summary>
@@ -14,6 +16,9 @@ public sealed class CalculationRecord
         DateTimeOffset calculatedAt,
         CalculationOutcomeStatus status,
         string summary,
+        NormativePlanningMode normativePlanningMode = NormativePlanningMode.CurrentRequirements,
+        DateOnly? controlDate = null,
+        DateOnly? planningDate = null,
         Guid? id = null)
     {
         if (projectId == Guid.Empty)
@@ -41,6 +46,11 @@ public sealed class CalculationRecord
             throw new ArgumentOutOfRangeException(nameof(status));
         }
 
+        if (!Enum.IsDefined(normativePlanningMode))
+        {
+            throw new ArgumentOutOfRangeException(nameof(normativePlanningMode));
+        }
+
         Id = id ?? Guid.NewGuid();
         if (Id == Guid.Empty)
         {
@@ -55,6 +65,9 @@ public sealed class CalculationRecord
         CalculatedAtUtc = calculatedAt.ToUniversalTime();
         Status = status;
         Summary = summary.Trim();
+        NormativePlanningMode = normativePlanningMode;
+        ControlDate = controlDate;
+        PlanningDate = planningDate;
     }
 
     public Guid Id { get; }
@@ -74,6 +87,12 @@ public sealed class CalculationRecord
     public CalculationOutcomeStatus Status { get; }
 
     public string Summary { get; }
+
+    public NormativePlanningMode NormativePlanningMode { get; }
+
+    public DateOnly? ControlDate { get; }
+
+    public DateOnly? PlanningDate { get; }
 }
 
 public enum CalculationOutcomeStatus
