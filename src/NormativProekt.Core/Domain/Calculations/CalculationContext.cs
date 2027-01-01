@@ -1,6 +1,7 @@
 using NormativProekt.Core.Domain.Applicability;
 using NormativProekt.Core.Domain.Objects;
 using NormativProekt.Core.Domain.Requirements;
+using NormativProekt.Core.Domain.Projects;
 
 namespace NormativProekt.Core.Domain.Calculations;
 
@@ -11,18 +12,15 @@ namespace NormativProekt.Core.Domain.Calculations;
 public sealed class CalculationContext
 {
     public CalculationContext(
-        Guid projectId,
+        Project project,
         RegulatedObject regulatedObject,
         DateOnly? controlDate,
         IEnumerable<ObjectCharacteristicValue> characteristics,
         IEnumerable<NormativeRequirement> requirementCandidates,
-        IEnumerable<RequirementApplicabilityAssessment>? applicabilityAssessments = null)
+        IEnumerable<RequirementApplicabilityAssessment>? applicabilityAssessments = null,
+        IEnumerable<ProjectEvent>? projectEvents = null)
     {
-        if (projectId == Guid.Empty)
-        {
-            throw new ArgumentException("Project identifier cannot be empty.", nameof(projectId));
-        }
-
+        ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(regulatedObject);
         ArgumentNullException.ThrowIfNull(characteristics);
         ArgumentNullException.ThrowIfNull(requirementCandidates);
@@ -40,19 +38,29 @@ public sealed class CalculationContext
         }
 
         var assessments = applicabilityAssessments?.ToArray() ?? [];
+        var eventItems = projectEvents?.ToArray() ?? [];
+        if (eventItems.Any(x => x is null || x.ProjectId != project.Id))
+        {
+            throw new ArgumentException("Project events must belong to the supplied project.", nameof(projectEvents));
+        }
+
         var requirementIds = requirements.Select(x => x.Id).ToHashSet();
         if (assessments.Any(x => x is null || !requirementIds.Contains(x.RequirementId)))
         {
             throw new ArgumentException("Every applicability assessment must refer to a supplied requirement candidate.", nameof(applicabilityAssessments));
         }
 
-        ProjectId = projectId;
+        Project = project;
+        ProjectId = project.Id;
         RegulatedObject = regulatedObject;
         ControlDate = controlDate;
         Characteristics = Array.AsReadOnly(characteristicItems);
         RequirementCandidates = Array.AsReadOnly(requirements);
         ApplicabilityAssessments = Array.AsReadOnly(assessments);
+        ProjectEvents = Array.AsReadOnly(eventItems);
     }
+
+    public Project Project { get; }
 
     public Guid ProjectId { get; }
 
@@ -65,4 +73,6 @@ public sealed class CalculationContext
     public IReadOnlyList<NormativeRequirement> RequirementCandidates { get; }
 
     public IReadOnlyList<RequirementApplicabilityAssessment> ApplicabilityAssessments { get; }
+
+    public IReadOnlyList<ProjectEvent> ProjectEvents { get; }
 }
