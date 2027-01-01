@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>NormativProekt.Modules.Parking</AssemblyName>
+    <RootNamespace>NormativProekt.Modules.Parking</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\NormativProekt.Core\NormativProekt.Core.csproj" />
+  </ItemGroup>
+</Project>
