@@ -13,7 +13,7 @@ public sealed class VerifiedProjectEventApplicabilityTests
         var requirementId = Guid.NewGuid();
         var temporalId = Guid.NewGuid();
         var requirement = new NormativeRequirement(
-            Guid.NewGuid(), "count", RequirementValueKind.FixedNumeric, numericValue: 1m,
+            Guid.NewGuid(), "count", RequirementValueKind.FixedNumeric, RequirementVerificationStatus.Verified, numericValue: 1m,
             temporalRuleId: temporalId);
         var temporal = new RequirementTemporalRule(
             requirement.Id, validFrom: new DateOnly(2027, 1, 1),
