@@ -15,6 +15,8 @@ public sealed class NormativeRequirement
         string? qualitativeText = null,
         RequirementTerritorialScope territorialScope = RequirementTerritorialScope.Nationwide,
         Guid? territoryId = null,
+        Guid? applicabilityRootGroupId = null,
+        Guid? temporalRuleId = null,
         Guid? id = null)
     {
         if (provisionId == Guid.Empty)
@@ -56,6 +58,11 @@ public sealed class NormativeRequirement
             throw new ArgumentException("Exactly one value matching ValueKind must be provided.");
         }
 
+        if (applicabilityRootGroupId == Guid.Empty || temporalRuleId == Guid.Empty)
+        {
+            throw new ArgumentException("Optional condition group and temporal rule references cannot be empty.");
+        }
+
         if (territorialScope == RequirementTerritorialScope.Nationwide && territoryId.HasValue)
         {
             throw new ArgumentException("A nationwide requirement cannot specify a territory.", nameof(territoryId));
@@ -81,6 +88,8 @@ public sealed class NormativeRequirement
         QualitativeText = string.IsNullOrWhiteSpace(qualitativeText) ? null : qualitativeText.Trim();
         TerritorialScope = territorialScope;
         TerritoryId = territoryId;
+        ApplicabilityRootGroupId = applicabilityRootGroupId;
+        TemporalRuleId = temporalRuleId;
     }
 
     public Guid Id { get; }
@@ -102,6 +111,10 @@ public sealed class NormativeRequirement
     public RequirementTerritorialScope TerritorialScope { get; }
 
     public Guid? TerritoryId { get; }
+
+    public Guid? ApplicabilityRootGroupId { get; }
+
+    public Guid? TemporalRuleId { get; }
 }
 
 public enum RequirementValueKind
