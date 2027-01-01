@@ -11,6 +11,14 @@ public interface IReadOnlyRepository<T> where T : class
 }
 
 /// <summary>
+/// Append-only persistence for immutable historical records.
+/// </summary>
+public interface IAppendOnlyRepository<T> : IReadOnlyRepository<T> where T : class
+{
+    ValueTask AddAsync(T entity, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Persistence contract without physical deletion, preserving historical references.
 /// </summary>
 public interface IRepository<T> : IReadOnlyRepository<T> where T : class
