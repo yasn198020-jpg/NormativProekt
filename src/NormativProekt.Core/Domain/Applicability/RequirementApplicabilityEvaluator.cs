@@ -1,4 +1,6 @@
 using NormativProekt.Core.Contracts;
+using NormativProekt.Core.Domain.Objects;
+using NormativProekt.Core.Domain.Requirements;
 namespace NormativProekt.Core.Domain.Applicability;
 
 /// <summary>
@@ -13,7 +15,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context.Requirement.VerificationStatus != Requirements.RequirementVerificationStatus.Verified)
+        if (context.Requirement.VerificationStatus != RequirementVerificationStatus.Verified)
         {
             return Create(context, ApplicabilityStatus.Uncertain,
                 "Нормативное требование не прошло проверку.", assessedAt);
@@ -155,7 +157,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         Guid groupId,
         IReadOnlyDictionary<Guid, Requirements.ApplicabilityConditionGroup> groups,
         IReadOnlyDictionary<Guid, Requirements.ApplicabilityCondition> conditions,
-        IReadOnlyList<Objects.ObjectCharacteristicValue> characteristics,
+        IReadOnlyList<ObjectCharacteristicValue> characteristics,
         IReadOnlySet<string> knownAbsentCharacteristicCodes,
         HashSet<Guid> activeGroups)
     {
