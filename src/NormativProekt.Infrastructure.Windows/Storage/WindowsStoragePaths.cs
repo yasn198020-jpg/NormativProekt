@@ -1,3 +1,5 @@
+using NormativProekt.Core.Contracts;
+
 namespace NormativProekt.Infrastructure.Windows.Storage;
 
 /// <summary>
@@ -67,12 +69,12 @@ public sealed class WindowsStoragePaths
         Directory.CreateDirectory(MetadataDirectory);
     }
 
-    internal string GetEditionDirectory(Contracts.StoredDocumentFileKind kind, Guid editionId)
+    internal string GetEditionDirectory(StoredDocumentFileKind kind, Guid editionId)
     {
         var parentDirectory = kind switch
         {
-            Contracts.StoredDocumentFileKind.Original => OriginalsDirectory,
-            Contracts.StoredDocumentFileKind.Derived => DerivedDirectory,
+            StoredDocumentFileKind.Original => OriginalsDirectory,
+            StoredDocumentFileKind.Derived => DerivedDirectory,
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 
