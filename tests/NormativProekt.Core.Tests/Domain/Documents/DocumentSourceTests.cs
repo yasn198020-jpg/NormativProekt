@@ -73,6 +73,17 @@ public sealed class DocumentSourceTests
     }
 
     [TestMethod]
+    public void Constructor_RejectsMissingLocator()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            new DocumentSource(
+                Guid.NewGuid(),
+                " ",
+                DocumentSourceType.Other,
+                DateTimeOffset.UtcNow));
+    }
+
+    [TestMethod]
     public void Constructor_RejectsUnknownSourceType()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
@@ -81,5 +92,17 @@ public sealed class DocumentSourceTests
                 "source",
                 (DocumentSourceType)999,
                 DateTimeOffset.UtcNow));
+    }
+
+    [TestMethod]
+    public void Constructor_RejectsUnknownVerificationStatus()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            new DocumentSource(
+                Guid.NewGuid(),
+                "source",
+                DocumentSourceType.Other,
+                DateTimeOffset.UtcNow,
+                verificationStatus: (SourceVerificationStatus)999));
     }
 }
