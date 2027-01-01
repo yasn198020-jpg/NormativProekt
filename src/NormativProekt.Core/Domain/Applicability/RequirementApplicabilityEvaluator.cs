@@ -29,12 +29,12 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         if (temporal.Status != ApplicabilityStatus.Applicable)
         {
             return Create(context, temporal.Status, temporal.Reason, assessedAt,
-                temporal.EvidenceProvisionId);
+                temporal.EvidenceProvisionId, temporal.ProjectEventId);
         }
 
         var conditions = EvaluateConditions(context);
         return Create(context, conditions.Status, conditions.Reason, assessedAt,
-            temporal.EvidenceProvisionId);
+            temporal.EvidenceProvisionId, temporal.ProjectEventId);
     }
 
     private static (ApplicabilityStatus Status, string Reason) EvaluateTerritory(
@@ -65,23 +65,23 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
             : (ApplicabilityStatus.Uncertain, "Иерархия территории объекта получена не полностью.");
     }
 
-    private static (ApplicabilityStatus Status, string Reason, Guid? EvidenceProvisionId) EvaluateTime(
+    private static (ApplicabilityStatus Status, string Reason, Guid? EvidenceProvisionId, Guid? ProjectEventId) EvaluateTime(
         RequirementApplicabilityContext context)
     {
         var rule = context.TemporalRule;
         if (context.Requirement.TemporalRuleId.HasValue && rule is null)
         {
-            return (ApplicabilityStatus.Uncertain, "Не загружено связанное правило временной применимости.", null);
+            return (ApplicabilityStatus.Uncertain, "Не загружено связанное правило временной применимости.", null, null);
         }
 
         if (rule is null)
         {
-            return (ApplicabilityStatus.Applicable, "Отдельное правило временной применимости не задано.", null);
+            return (ApplicabilityStatus.Applicable, "Отдельное правило временной применимости не задано.", null, null);
         }
 
         if (rule.VerificationStatus != TemporalRuleVerificationStatus.Verified)
         {
-            return (ApplicabilityStatus.Uncertain, "Правило временной применимости не подтверждено.", null);
+            return (ApplicabilityStatus.Uncertain, "Правило временной применимости не подтверждено.", null, null);
         }
 
         DateOnly? relevantDate = context.ControlDate;
@@ -96,7 +96,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
             {
                 return (ApplicabilityStatus.Uncertain,
                     "Для юридически значимого события отсутствует единственная подтверждённая фактическая дата.",
-                    rule.LegalTriggerProvisionId);
+                    rule.LegalTriggerProvisionId, null);
             }
 
             relevantDate = matchingEvents[0].ActualDate;
@@ -105,7 +105,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         if ((rule.ValidFrom.HasValue || rule.ValidThrough.HasValue) && !relevantDate.HasValue)
         {
             return (ApplicabilityStatus.Uncertain, "Не задана дата для проверки периода действия требования.",
-                rule.LegalTriggerProvisionId);
+                rule.LegalTriggerProvisionId, null);
         }
 
         if (relevantDate.HasValue
@@ -113,7 +113,8 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
                 || (rule.ValidThrough.HasValue && relevantDate.Value > rule.ValidThrough.Value)))
         {
             return (ApplicabilityStatus.NotApplicable, "Требование не действует на выбранную юридически значимую дату.",
-                rule.LegalTriggerProvisionId);
+                rule.LegalTriggerProvisionId,
+            rule.LegalTriggerEventTypeCode is null ? null : context.ProjectEvents.Single(x => string.Equals(x.EventTypeCode, rule.LegalTriggerEventTypeCode, StringComparison.Ordinal)).Id);
         }
 
         return (ApplicabilityStatus.Applicable, "Временные условия требования выполнены.",
@@ -278,12 +279,14 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         ApplicabilityStatus status,
         string reason,
         DateTimeOffset assessedAt,
-        Guid? evidenceProvisionId = null) =>
+        Guid? evidenceProvisionId = null,
+        Guid? projectEventId = null) =>
         new(
             context.Requirement.Id,
             status,
             reason,
             assessedAt,
+            projectEventId: projectEventId,
             evidenceProvisionIds: evidenceProvisionId.HasValue
                 && evidenceProvisionId.Value != context.Requirement.ProvisionId
                     ? [context.Requirement.ProvisionId, evidenceProvisionId.Value]
