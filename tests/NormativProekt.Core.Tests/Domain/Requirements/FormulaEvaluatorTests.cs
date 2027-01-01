@@ -37,6 +37,26 @@ public sealed class FormulaEvaluatorTests
     }
 
     [TestMethod]
+    public void Validator_RejectsIndirectCycles()
+    {
+        var formulaId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var first = new FormulaNode(
+            formulaId, FormulaNodeType.Operation, operation: FormulaOperation.Negate,
+            operandNodeIds: [secondId], id: firstId);
+        var second = new FormulaNode(
+            formulaId, FormulaNodeType.Operation, operation: FormulaOperation.Negate,
+            operandNodeIds: [firstId], id: secondId);
+        var formula = new FormulaDefinition("cycle", "Цикл", "result", firstId);
+
+        var result = new FormulaGraphValidator().Validate(formula, [first, second]);
+
+        Assert.IsFalse(result.IsValid);
+        Assert.IsTrue(result.Errors.Any(x => x.Contains("cycle", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [TestMethod]
     public void Evaluator_CalculatesExpressionFromInputs()
     {
         var formulaId = Guid.NewGuid();
