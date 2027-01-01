@@ -40,7 +40,7 @@ public sealed class CalculationContextAndResultTests
     {
         var record = new CalculationRecord(
             Guid.NewGuid(), Guid.NewGuid(), "sample", "1.0", "1.0",
-            DateTimeOffset.UtcNow, CalculationOutcomeStatus.Confirmed, "Готово");
+            DateTimeOffset.UtcNow, CalculationOutcomeStatus.Preliminary, "Готово");
         var second = new CalculationTraceStep(record.Id, 2, "sum", "Сумма.", 20m);
         var first = new CalculationTraceStep(record.Id, 1, "multiply", "Умножение.", 10m);
 
