@@ -127,7 +127,8 @@ public interface IFileStorage
 {
     /// <summary>
     /// Stores an original source file for one document edition.
-    /// A previously stored original must never be overwritten.
+    /// If an original is already stored for the edition, the implementation must reject
+    /// the operation and preserve the existing file unchanged.
     /// </summary>
     Task<StoredDocumentFile> StoreOriginalAsync(
         Guid editionId,
