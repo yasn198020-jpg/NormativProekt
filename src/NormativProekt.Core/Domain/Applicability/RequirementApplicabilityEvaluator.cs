@@ -234,8 +234,11 @@ public sealed class RequirementApplicabilityEvaluator
                 return ConditionEvaluation.Uncertain;
         }
 
-        if (condition.Operator == Requirements.ConditionOperator.NotEqual)
+        if (condition.Operator == Requirements.ConditionOperator.NotEqual
+            && condition.ValueType is (Requirements.ConditionValueType.Text or Requirements.ConditionValueType.Boolean))
+        {
             comparison = !comparison;
+        }
 
         return comparison ? ConditionEvaluation.Applicable : ConditionEvaluation.NotApplicable;
     }
