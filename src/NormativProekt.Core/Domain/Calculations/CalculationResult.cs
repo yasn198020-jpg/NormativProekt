@@ -47,10 +47,12 @@ public sealed class CalculationResult
         }
 
         if (record.Status == CalculationOutcomeStatus.Confirmed
-            && (valueItems.Length == 0 || evidenceItems.Length == 0
+            && (valueItems.Length == 0
+                || !evidenceItems.Any(x => x.Role == CalculationEvidenceRole.AppliedRequirement)
+                || evidenceItems.Where(x => x.Role == CalculationEvidenceRole.AppliedRequirement).Any(x => !x.SourceId.HasValue)
                 || warningItems.Any(x => x.Severity == CalculationWarningSeverity.Blocking)))
         {
-            throw new ArgumentException("A confirmed calculation requires result values and normative evidence, and cannot contain blocking warnings.");
+            throw new ArgumentException("A confirmed calculation requires result values and applied normative evidence with source references, and cannot contain blocking warnings.");
         }
 
         Record = record;
