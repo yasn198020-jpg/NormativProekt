@@ -182,24 +182,24 @@ Windows-устройства                       Android-устройства
 
 Для Windows-клиента стандартный корневой каталог локальных данных пользователя:
 
-`%LOCALAPPDATA%\\NormativProekt`
+`%LOCALAPPDATA%\NormativProekt`
 
 Фактический путь формируется платформенной инфраструктурой из системного каталога `Environment.SpecialFolder.LocalApplicationData` и имени приложения `NormativProekt`. Он не зависит от каталога установки, текущего рабочего каталога, буквы диска установки или версии приложения. Пользовательские данные не размещаются в `Program Files`, каталоге приложения или репозитории исходного кода.
 
 Утверждённая логическая структура внутри корневого каталога:
 
 ```text
-%LOCALAPPDATA%\\NormativProekt\\
-├── Database\\
+%LOCALAPPDATA%\NormativProekt\\
+├── Database\
 │   └── normativproekt.db
-├── Documents\\
-│   ├── Originals\\
+├── Documents\
+│   ├── Originals\
 │   │   └── {EditionId}\\{FileId}
-│   └── Derived\\
+│   └── Derived\
 │       └── {EditionId}\\{FileId}
-├── Logs\\
-├── Temp\\
-└── Settings\\
+├── Logs\
+├── Temp\
+└── Settings\
 ```
 
 Назначение каталогов:
