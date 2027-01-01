@@ -23,6 +23,13 @@ public sealed class NormativeDocumentTests
     }
 
     [TestMethod]
+    public void Constructor_RejectsMissingTitle()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            new NormativeDocument("190-ФЗ", " "));
+    }
+
+    [TestMethod]
     public void Constructor_RejectsEmptyIdentifier()
     {
         Assert.ThrowsExactly<ArgumentException>(() =>
