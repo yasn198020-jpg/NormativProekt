@@ -19,7 +19,9 @@ public sealed class CalculationContext
         IEnumerable<ObjectCharacteristicValue> characteristics,
         IEnumerable<NormativeRequirement> requirementCandidates,
         IEnumerable<RequirementApplicabilityAssessment>? applicabilityAssessments = null,
-        IEnumerable<ProjectEvent>? projectEvents = null)
+        IEnumerable<ProjectEvent>? projectEvents = null,
+        IEnumerable<RequirementConflict>? conflicts = null,
+        IEnumerable<RequirementPlanningSelection>? planningSelections = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(projectObject);
@@ -46,6 +48,8 @@ public sealed class CalculationContext
 
         var assessments = applicabilityAssessments?.ToArray() ?? [];
         var eventItems = projectEvents?.ToArray() ?? [];
+        var conflictItems = conflicts?.ToArray() ?? [];
+        var selectionItems = planningSelections?.ToArray() ?? [];
         if (eventItems.Any(x => x is null || x.ProjectId != project.Id))
         {
             throw new ArgumentException("Project events must belong to the supplied project.", nameof(projectEvents));
@@ -57,6 +61,16 @@ public sealed class CalculationContext
             throw new ArgumentException("Every applicability assessment must refer to a supplied requirement candidate.", nameof(applicabilityAssessments));
         }
 
+        if (conflictItems.Any(x => x is null || x.RequirementIds.Any(id => !requirementIds.Contains(id))))
+        {
+            throw new ArgumentException("Every requirement conflict must refer only to supplied requirement candidates.", nameof(conflicts));
+        }
+
+        if (selectionItems.Any(x => x is null || x.ProjectId != project.Id || !requirementIds.Contains(x.RequirementId)))
+        {
+            throw new ArgumentException("Every planning selection must belong to the supplied project and a supplied requirement candidate.", nameof(planningSelections));
+        }
+
         Project = project;
         ProjectObject = projectObject;
         ProjectId = project.Id;
@@ -66,6 +80,8 @@ public sealed class CalculationContext
         RequirementCandidates = Array.AsReadOnly(requirements);
         ApplicabilityAssessments = Array.AsReadOnly(assessments);
         ProjectEvents = Array.AsReadOnly(eventItems);
+        Conflicts = Array.AsReadOnly(conflictItems);
+        PlanningSelections = Array.AsReadOnly(selectionItems);
     }
 
     public Project Project { get; }
@@ -85,4 +101,8 @@ public sealed class CalculationContext
     public IReadOnlyList<RequirementApplicabilityAssessment> ApplicabilityAssessments { get; }
 
     public IReadOnlyList<ProjectEvent> ProjectEvents { get; }
+
+    public IReadOnlyList<RequirementConflict> Conflicts { get; }
+
+    public IReadOnlyList<RequirementPlanningSelection> PlanningSelections { get; }
 }
