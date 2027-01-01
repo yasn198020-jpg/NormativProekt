@@ -1,0 +1,213 @@
+using System.Security.Cryptography;
+using NormativProekt.Core.Contracts;
+using NormativProekt.Infrastructure.Windows.Storage;
+
+namespace NormativProekt.Infrastructure.Tests.Storage;
+
+[TestClass]
+public sealed class WindowsFileStorageTests
+{
+    private string _rootDirectory = null!;
+    private WindowsStoragePaths _paths = null!;
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        _rootDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "NormativProekt.Infrastructure.Tests",
+            Guid.NewGuid().ToString("N"));
+
+        _paths = new WindowsStoragePaths(_rootDirectory);
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        if (Directory.Exists(_rootDirectory))
+        {
+            Directory.Delete(_rootDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void WindowsStoragePaths_ResolvesAllDirectoriesUnderConfiguredRoot()
+    {
+        Assert.AreEqual(Path.GetFullPath(_rootDirectory), _paths.RootDirectory);
+        Assert.AreEqual(Path.Combine(_rootDirectory, "Database"), _paths.DatabaseDirectory);
+        Assert.AreEqual(
+            Path.Combine(_rootDirectory, "Database", "normativproekt.db"),
+            _paths.DatabaseFilePath);
+        Assert.AreEqual(
+            Path.Combine(_rootDirectory, "Documents", "Originals"),
+            _paths.OriginalsDirectory);
+        Assert.AreEqual(
+            Path.Combine(_rootDirectory, "Documents", "Derived"),
+            _paths.DerivedDirectory);
+        Assert.AreEqual(
+            Path.Combine(_rootDirectory, "Documents", "Metadata"),
+            _paths.MetadataDirectory);
+        Assert.IsFalse(Directory.Exists(_rootDirectory));
+    }
+
+    [TestMethod]
+    public async Task StoreOriginalAsync_PreservesBytesAndPersistsMetadata()
+    {
+        var storage = CreateStorage();
+        var editionId = Guid.NewGuid();
+        var bytes = new byte[] { 0, 1, 2, 3, 10, 13, 127, 128, 255 };
+        await using var input = new MemoryStream(bytes);
+
+        var stored = await storage.StoreOriginalAsync(
+            editionId,
+            "source document.pdf",
+            "application/pdf",
+            input);
+
+        Assert.AreEqual(editionId, stored.EditionId);
+        Assert.AreEqual(StoredDocumentFileKind.Original, stored.Kind);
+        Assert.AreEqual("source document.pdf", stored.FileName);
+        Assert.AreEqual("application/pdf", stored.MediaType);
+        Assert.AreEqual((long)bytes.Length, stored.Length);
+        Assert.AreEqual(
+            Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+            stored.Sha256);
+        Assert.AreEqual(TimeSpan.Zero, stored.StoredAtUtc.Offset);
+        Assert.IsTrue(input.CanRead, "The input stream remains owned by the caller.");
+
+        var reloadedMetadata = await CreateStorage().GetMetadataAsync(stored.Id);
+        Assert.AreEqual(stored, reloadedMetadata);
+
+        await using var opened = await storage.OpenReadAsync(stored.Id);
+        using var output = new MemoryStream();
+        await opened.CopyToAsync(output);
+        CollectionAssert.AreEqual(bytes, output.ToArray());
+    }
+
+    [TestMethod]
+    public async Task StoreOriginalAsync_RejectsSecondOriginalForSameEdition()
+    {
+        var storage = CreateStorage();
+        var editionId = Guid.NewGuid();
+        var originalBytes = new byte[] { 1, 2, 3 };
+
+        var stored = await storage.StoreOriginalAsync(
+            editionId,
+            "first.pdf",
+            "application/pdf",
+            new MemoryStream(originalBytes));
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () =>
+            await storage.StoreOriginalAsync(
+                editionId,
+                "second.pdf",
+                "application/pdf",
+                new MemoryStream([9, 8, 7])));
+
+        await using var opened = await storage.OpenReadAsync(stored.Id);
+        using var output = new MemoryStream();
+        await opened.CopyToAsync(output);
+        CollectionAssert.AreEqual(originalBytes, output.ToArray());
+    }
+
+    [TestMethod]
+    public async Task StoreDerivedAsync_AllowsMultipleFilesForSameEdition()
+    {
+        var storage = CreateStorage();
+        var editionId = Guid.NewGuid();
+
+        var first = await storage.StoreDerivedAsync(
+            editionId,
+            "extracted.txt",
+            "text/plain",
+            new MemoryStream("first"u8.ToArray()));
+
+        var second = await storage.StoreDerivedAsync(
+            editionId,
+            "converted.txt",
+            "text/plain",
+            new MemoryStream("second"u8.ToArray()));
+
+        Assert.AreNotEqual(first.Id, second.Id);
+        Assert.AreEqual(StoredDocumentFileKind.Derived, first.Kind);
+        Assert.AreEqual(StoredDocumentFileKind.Derived, second.Kind);
+        Assert.AreEqual(editionId, first.EditionId);
+        Assert.AreEqual(editionId, second.EditionId);
+
+        await using var firstStream = await storage.OpenReadAsync(first.Id);
+        using var firstOutput = new MemoryStream();
+        await firstStream.CopyToAsync(firstOutput);
+        Assert.AreEqual("first", System.Text.Encoding.UTF8.GetString(firstOutput.ToArray()));
+
+        await using var secondStream = await storage.OpenReadAsync(second.Id);
+        using var secondOutput = new MemoryStream();
+        await secondStream.CopyToAsync(secondOutput);
+        Assert.AreEqual("second", System.Text.Encoding.UTF8.GetString(secondOutput.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task GetMetadataAsync_ReturnsNullForUnknownIdentifier()
+    {
+        var storage = CreateStorage();
+
+        Assert.IsNull(await storage.GetMetadataAsync(Guid.NewGuid()));
+        Assert.IsNull(await storage.GetMetadataAsync(Guid.Empty));
+        await Assert.ThrowsExactlyAsync<FileNotFoundException>(async () =>
+            await storage.OpenReadAsync(Guid.NewGuid()));
+    }
+
+    [TestMethod]
+    public async Task StoreOriginalAsync_RejectsInvalidArgumentsBeforeCreatingFiles()
+    {
+        var storage = CreateStorage();
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(async () =>
+            await storage.StoreOriginalAsync(
+                Guid.Empty,
+                "document.pdf",
+                "application/pdf",
+                new MemoryStream()));
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(async () =>
+            await storage.StoreOriginalAsync(
+                Guid.NewGuid(),
+                "../document.pdf",
+                "application/pdf",
+                new MemoryStream()));
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(async () =>
+            await storage.StoreOriginalAsync(
+                Guid.NewGuid(),
+                "document.pdf",
+                " ",
+                new MemoryStream()));
+
+        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () =>
+            await storage.StoreOriginalAsync(
+                Guid.NewGuid(),
+                "document.pdf",
+                "application/pdf",
+                null!));
+
+        Assert.IsFalse(Directory.Exists(_rootDirectory));
+    }
+
+    [TestMethod]
+    public async Task StoreOriginalAsync_RejectsUnreadableInputStream()
+    {
+        var storage = CreateStorage();
+        using var stream = new MemoryStream([1, 2, 3]);
+        stream.Dispose();
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(async () =>
+            await storage.StoreOriginalAsync(
+                Guid.NewGuid(),
+                "document.pdf",
+                "application/pdf",
+                stream));
+
+        Assert.IsFalse(Directory.Exists(_rootDirectory));
+    }
+
+    private WindowsFileStorage CreateStorage() => new(_paths);
+}
