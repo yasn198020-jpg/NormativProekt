@@ -15,6 +15,7 @@ public sealed class ApplicabilityCondition
         decimal? numberValue = null,
         bool? booleanValue = null,
         DateOnly? dateValue = null,
+        string? unitCode = null,
         Guid? id = null)
     {
         if (requirementId == Guid.Empty)
@@ -34,6 +35,11 @@ public sealed class ApplicabilityCondition
             + (numberValue.HasValue ? 1 : 0)
             + (booleanValue.HasValue ? 1 : 0)
             + (dateValue.HasValue ? 1 : 0);
+
+        if (valueType != ConditionValueType.Number && !string.IsNullOrWhiteSpace(unitCode))
+        {
+            throw new ArgumentException("Only a numeric condition can declare a unit.", nameof(unitCode));
+        }
 
         if (existenceOperator)
         {
@@ -78,6 +84,7 @@ public sealed class ApplicabilityCondition
         NumberValue = numberValue;
         BooleanValue = booleanValue;
         DateValue = dateValue;
+        UnitCode = string.IsNullOrWhiteSpace(unitCode) ? null : unitCode.Trim();
     }
 
     public Guid Id { get; }
@@ -97,6 +104,8 @@ public sealed class ApplicabilityCondition
     public bool? BooleanValue { get; }
 
     public DateOnly? DateValue { get; }
+
+    public string? UnitCode { get; }
 }
 
 public enum ConditionOperator
