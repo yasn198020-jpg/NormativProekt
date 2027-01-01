@@ -44,7 +44,7 @@ public sealed class FormulaEvaluatorTests
         var factor = new FormulaNode(formulaId, FormulaNodeType.Constant, constantValue: 0.5m);
         var root = new FormulaNode(formulaId, FormulaNodeType.Operation,
             operation: FormulaOperation.Multiply, operandNodeIds: [input.Id, factor.Id]);
-        var formula = new FormulaDefinition("half-area", "Половина площади", "result", root.Id);
+        var formula = new FormulaDefinition("half-area", "Половина площади", "result", root.Id, FormulaVerificationStatus.Verified);
 
         var result = new FormulaEvaluator().Evaluate(
             formula, [input, factor, root], [new FormulaInputValue("area", 100m, "m2")]);
@@ -62,7 +62,7 @@ public sealed class FormulaEvaluatorTests
         var zero = new FormulaNode(formulaId, FormulaNodeType.Constant, constantValue: 0m);
         var root = new FormulaNode(formulaId, FormulaNodeType.Operation,
             operation: FormulaOperation.Divide, operandNodeIds: [input.Id, zero.Id]);
-        var formula = new FormulaDefinition("ratio", "Отношение", "ratio", root.Id);
+        var formula = new FormulaDefinition("ratio", "Отношение", "ratio", root.Id, FormulaVerificationStatus.Verified);
 
         var missing = new FormulaEvaluator().Evaluate(formula, [input, zero, root], []);
         var divisionByZero = new FormulaEvaluator().Evaluate(
@@ -82,7 +82,7 @@ public sealed class FormulaEvaluatorTests
         var right = new FormulaNode(formulaId, FormulaNodeType.Constant, constantValue: 2m, unitCode: "m2");
         var root = new FormulaNode(formulaId, FormulaNodeType.Operation,
             operation: FormulaOperation.Add, operandNodeIds: [left.Id, right.Id]);
-        var formula = new FormulaDefinition("bad-units", "Разные единицы", "result", root.Id);
+        var formula = new FormulaDefinition("bad-units", "Разные единицы", "result", root.Id, FormulaVerificationStatus.Verified);
 
         var result = new FormulaEvaluator().Evaluate(formula, [left, right, root], []);
 
