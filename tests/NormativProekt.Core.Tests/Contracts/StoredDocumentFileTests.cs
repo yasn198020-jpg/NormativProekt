@@ -71,13 +71,13 @@ public sealed class StoredDocumentFileTests
     public void Constructor_RejectsInvalidSha256()
     {
         Assert.ThrowsExactly<ArgumentException>(() => Create(sha256: "invalid"));
-        Assert.ThrowsExactly<ArgumentException>(() => Create(sha256: null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => Create(sha256: null!));
     }
 
     [TestMethod]
     public void Constructor_RejectsDefaultTimestamp()
     {
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Create(storedAtUtc: default));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Create(storedAtUtc: DateTimeOffset.MinValue));
     }
 
     private static StoredDocumentFile Create(
