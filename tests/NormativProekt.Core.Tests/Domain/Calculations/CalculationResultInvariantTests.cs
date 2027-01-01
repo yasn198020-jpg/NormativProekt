@@ -28,7 +28,7 @@ public sealed class CalculationResultInvariantTests
             record.Id, "required-count", CalculationValueType.Number, numberValue: 20m, unitCode: "place");
         var evidence = new CalculationEvidence(
             record.Id, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            CalculationEvidenceRole.AppliedRequirement);
+            CalculationEvidenceRole.AppliedRequirement, sourceId: Guid.NewGuid());
         var warning = new CalculationWarning(
             record.Id, "missing-input", "Отсутствуют исходные данные.", CalculationWarningSeverity.Blocking);
 
