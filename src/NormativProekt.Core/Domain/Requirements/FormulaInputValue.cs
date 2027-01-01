@@ -8,11 +8,6 @@ public sealed class FormulaInputValue
     public FormulaInputValue(string code, decimal value, string? unitCode = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        if (!string.IsNullOrWhiteSpace(unitCode) && string.IsNullOrWhiteSpace(unitCode.Trim()))
-        {
-            throw new ArgumentException("Unit code is invalid.", nameof(unitCode));
-        }
-
         Code = code.Trim();
         Value = value;
         UnitCode = string.IsNullOrWhiteSpace(unitCode) ? null : unitCode.Trim();
