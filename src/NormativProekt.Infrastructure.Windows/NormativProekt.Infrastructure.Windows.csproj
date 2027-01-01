@@ -4,6 +4,7 @@
     <RootNamespace>NormativProekt.Infrastructure.Windows</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <ProjectReference Include="..\NormativProekt.Core\NormativProekt.Core.csproj" />
   </ItemGroup>
 </Project>
