@@ -26,11 +26,6 @@ public sealed class DocumentEdition
             throw new ArgumentException("Edition identifier cannot be empty.", nameof(id));
         }
 
-        if (id.HasValue && id.Value == documentId)
-        {
-            throw new ArgumentException("Edition and document identifiers must be different.", nameof(id));
-        }
-
         DocumentId = documentId;
         EditionLabel = string.IsNullOrWhiteSpace(editionLabel) ? null : editionLabel.Trim();
         AdoptedOn = adoptedOn;

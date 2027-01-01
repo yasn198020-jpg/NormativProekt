@@ -51,6 +51,17 @@ public sealed class DocumentSourceTests
     }
 
     [TestMethod]
+    public void Constructor_RejectsMissingRetrievalTimestamp()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            new DocumentSource(
+                Guid.NewGuid(),
+                "source",
+                DocumentSourceType.Other,
+                default));
+    }
+
+    [TestMethod]
     public void Constructor_RejectsEmptyEditionIdentifier()
     {
         Assert.ThrowsExactly<ArgumentException>(() =>

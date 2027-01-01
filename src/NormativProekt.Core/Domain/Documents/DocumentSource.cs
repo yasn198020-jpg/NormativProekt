@@ -23,6 +23,11 @@ public sealed class DocumentSource
 
         ArgumentException.ThrowIfNullOrWhiteSpace(locator);
 
+        if (retrievedAt == default)
+        {
+            throw new ArgumentOutOfRangeException(nameof(retrievedAt));
+        }
+
         if (!Enum.IsDefined(sourceType))
         {
             throw new ArgumentOutOfRangeException(nameof(sourceType));
