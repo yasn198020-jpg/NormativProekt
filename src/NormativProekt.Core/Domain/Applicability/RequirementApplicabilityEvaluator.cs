@@ -43,13 +43,13 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         RequirementApplicabilityContext context)
     {
         var requirement = context.Requirement;
-        if (requirement.TerritorialScope == Requirements.RequirementTerritorialScope.Nationwide)
+        if (requirement.TerritorialScope == RequirementTerritorialScope.Nationwide)
         {
             return (ApplicabilityStatus.Applicable, "Территориальная область действия — вся территория.");
         }
 
         var territoryId = requirement.TerritoryId!.Value;
-        if (requirement.TerritorialScope == Requirements.RequirementTerritorialScope.TerritoryOnly)
+        if (requirement.TerritorialScope == RequirementTerritorialScope.TerritoryOnly)
         {
             var matches = context.RegulatedObject.TerritoryId == territoryId;
             return matches
@@ -155,8 +155,8 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
 
     private static ConditionEvaluation EvaluateGroup(
         Guid groupId,
-        IReadOnlyDictionary<Guid, Requirements.ApplicabilityConditionGroup> groups,
-        IReadOnlyDictionary<Guid, Requirements.ApplicabilityCondition> conditions,
+        IReadOnlyDictionary<Guid, ApplicabilityConditionGroup> groups,
+        IReadOnlyDictionary<Guid, ApplicabilityCondition> conditions,
         IReadOnlyList<ObjectCharacteristicValue> characteristics,
         IReadOnlySet<string> knownAbsentCharacteristicCodes,
         HashSet<Guid> activeGroups)
@@ -185,7 +185,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
 
         activeGroups.Remove(groupId);
 
-        if (group.Operator == Requirements.ConditionGroupOperator.All)
+        if (group.Operator == ConditionGroupOperator.All)
         {
             if (results.Contains(ConditionEvaluation.NotApplicable)) return ConditionEvaluation.NotApplicable;
             return results.All(x => x == ConditionEvaluation.Applicable)
@@ -198,8 +198,8 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
     }
 
     private static ConditionEvaluation EvaluateCondition(
-        Requirements.ApplicabilityCondition condition,
-        IReadOnlyList<Objects.ObjectCharacteristicValue> characteristics,
+        ApplicabilityCondition condition,
+        IReadOnlyList<ObjectCharacteristicValue> characteristics,
         IReadOnlySet<string> knownAbsentCharacteristicCodes)
     {
         var matches = characteristics
@@ -211,7 +211,7 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
             if (!knownAbsentCharacteristicCodes.Contains(condition.CharacteristicCode))
                 return ConditionEvaluation.Uncertain;
 
-            return condition.Operator == Requirements.ConditionOperator.DoesNotExist
+            return condition.Operator == ConditionOperator.DoesNotExist
                 ? ConditionEvaluation.Applicable : ConditionEvaluation.NotApplicable;
         }
 
@@ -221,9 +221,9 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         }
 
         var value = matches[0];
-        if (condition.Operator == Requirements.ConditionOperator.Exists)
+        if (condition.Operator == ConditionOperator.Exists)
             return ConditionEvaluation.Applicable;
-        if (condition.Operator == Requirements.ConditionOperator.DoesNotExist)
+        if (condition.Operator == ConditionOperator.DoesNotExist)
             return ConditionEvaluation.NotApplicable;
 
         if (value.ValueType.ToString() != condition.ValueType?.ToString())
@@ -232,28 +232,28 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         bool comparison;
         switch (condition.ValueType)
         {
-            case Requirements.ConditionValueType.Text:
-                if (condition.Operator is not (Requirements.ConditionOperator.Equal or Requirements.ConditionOperator.NotEqual))
+            case ConditionValueType.Text:
+                if (condition.Operator is not (ConditionOperator.Equal or ConditionOperator.NotEqual))
                     return ConditionEvaluation.Uncertain;
                 comparison = string.Equals(value.TextValue, condition.TextValue, StringComparison.Ordinal);
                 break;
-            case Requirements.ConditionValueType.Number:
+            case ConditionValueType.Number:
                 comparison = Compare(value.NumberValue!.Value, condition.NumberValue!.Value, condition.Operator);
                 break;
-            case Requirements.ConditionValueType.Boolean:
-                if (condition.Operator is not (Requirements.ConditionOperator.Equal or Requirements.ConditionOperator.NotEqual))
+            case ConditionValueType.Boolean:
+                if (condition.Operator is not (ConditionOperator.Equal or ConditionOperator.NotEqual))
                     return ConditionEvaluation.Uncertain;
                 comparison = value.BooleanValue == condition.BooleanValue;
                 break;
-            case Requirements.ConditionValueType.Date:
+            case ConditionValueType.Date:
                 comparison = Compare(value.DateValue!.Value, condition.DateValue!.Value, condition.Operator);
                 break;
             default:
                 return ConditionEvaluation.Uncertain;
         }
 
-        if (condition.Operator == Requirements.ConditionOperator.NotEqual
-            && condition.ValueType is (Requirements.ConditionValueType.Text or Requirements.ConditionValueType.Boolean))
+        if (condition.Operator == ConditionOperator.NotEqual
+            && condition.ValueType is (ConditionValueType.Text or ConditionValueType.Boolean))
         {
             comparison = !comparison;
         }
@@ -261,18 +261,18 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         return comparison ? ConditionEvaluation.Applicable : ConditionEvaluation.NotApplicable;
     }
 
-    private static bool Compare<T>(T actual, T expected, Requirements.ConditionOperator operation)
+    private static bool Compare<T>(T actual, T expected, ConditionOperator operation)
         where T : IComparable<T>
     {
         var comparison = actual.CompareTo(expected);
         return operation switch
         {
-            Requirements.ConditionOperator.Equal => comparison == 0,
-            Requirements.ConditionOperator.NotEqual => comparison != 0,
-            Requirements.ConditionOperator.GreaterThan => comparison > 0,
-            Requirements.ConditionOperator.GreaterThanOrEqual => comparison >= 0,
-            Requirements.ConditionOperator.LessThan => comparison < 0,
-            Requirements.ConditionOperator.LessThanOrEqual => comparison <= 0,
+            ConditionOperator.Equal => comparison == 0,
+            ConditionOperator.NotEqual => comparison != 0,
+            ConditionOperator.GreaterThan => comparison > 0,
+            ConditionOperator.GreaterThanOrEqual => comparison >= 0,
+            ConditionOperator.LessThan => comparison < 0,
+            ConditionOperator.LessThanOrEqual => comparison <= 0,
             _ => false
         };
     }
