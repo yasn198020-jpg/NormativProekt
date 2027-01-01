@@ -74,7 +74,8 @@ public sealed class ApplicabilityConditionTests
             new ApplicabilityConditionGroup(requirementId, ConditionGroupOperator.All, []));
         Assert.ThrowsExactly<ArgumentException>(() =>
             new ApplicabilityConditionGroup(requirementId, ConditionGroupOperator.Any, [Guid.Empty]));
+        var duplicateConditionId = Guid.NewGuid();
         Assert.ThrowsExactly<ArgumentException>(() =>
-            new ApplicabilityConditionGroup(requirementId, ConditionGroupOperator.All, [Guid.NewGuid(), Guid.NewGuid()]));
+            new ApplicabilityConditionGroup(requirementId, ConditionGroupOperator.All, [duplicateConditionId, duplicateConditionId]));
     }
 }
