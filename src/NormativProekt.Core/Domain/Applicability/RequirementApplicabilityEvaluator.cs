@@ -91,7 +91,8 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
                 .Where(x => string.Equals(x.EventTypeCode, rule.LegalTriggerEventTypeCode, StringComparison.Ordinal))
                 .ToArray();
 
-            if (matchingEvents.Length != 1 || !matchingEvents[0].ActualDate.HasValue)
+            if (matchingEvents.Length != 1 || !matchingEvents[0].ActualDate.HasValue
+                || matchingEvents[0].ActualDateVerificationStatus != ProjectEventDateVerificationStatus.Verified)
             {
                 return (ApplicabilityStatus.Uncertain,
                     "Для юридически значимого события отсутствует единственная подтверждённая фактическая дата.",
