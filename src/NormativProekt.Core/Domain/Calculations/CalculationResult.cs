@@ -13,7 +13,8 @@ public sealed class CalculationResult
         IEnumerable<CalculationEvidence> evidence,
         IEnumerable<CalculationWarning> warnings,
         IEnumerable<CalculationInputSnapshot>? inputSnapshots = null,
-        IEnumerable<CalculationEventSnapshot>? eventSnapshots = null)
+        IEnumerable<CalculationEventSnapshot>? eventSnapshots = null,
+        IEnumerable<CalculationPlanningSelectionSnapshot>? planningSelections = null)
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(values);
@@ -23,6 +24,7 @@ public sealed class CalculationResult
 
         var inputItems = inputSnapshots?.ToArray() ?? [];
         var eventItems = eventSnapshots?.ToArray() ?? [];
+        var selectionItems = planningSelections?.ToArray() ?? [];
         var valueItems = values.ToArray();
         var traceItems = traceSteps.ToArray();
         var evidenceItems = evidence.ToArray();
@@ -30,6 +32,7 @@ public sealed class CalculationResult
 
         if (inputItems.Any(x => x is null || x.CalculationId != record.Id)
             || eventItems.Any(x => x is null || x.CalculationId != record.Id)
+            || selectionItems.Any(x => x is null || x.CalculationId != record.Id)
             || valueItems.Any(x => x is null || x.CalculationId != record.Id)
             || traceItems.Any(x => x is null || x.CalculationId != record.Id)
             || evidenceItems.Any(x => x is null || x.CalculationId != record.Id)
@@ -57,6 +60,7 @@ public sealed class CalculationResult
         Warnings = Array.AsReadOnly(warningItems);
         InputSnapshots = Array.AsReadOnly(inputItems);
         EventSnapshots = Array.AsReadOnly(eventItems);
+        PlanningSelections = Array.AsReadOnly(selectionItems);
     }
 
     public CalculationRecord Record { get; }
@@ -72,4 +76,6 @@ public sealed class CalculationResult
     public IReadOnlyList<CalculationInputSnapshot> InputSnapshots { get; }
 
     public IReadOnlyList<CalculationEventSnapshot> EventSnapshots { get; }
+
+    public IReadOnlyList<CalculationPlanningSelectionSnapshot> PlanningSelections { get; }
 }
