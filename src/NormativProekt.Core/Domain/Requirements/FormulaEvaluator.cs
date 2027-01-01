@@ -1,10 +1,12 @@
+using NormativProekt.Core.Contracts;
+
 namespace NormativProekt.Core.Domain.Requirements;
 
 /// <summary>
 /// Evaluates validated decimal expression graphs using a fixed set of operations.
 /// It never compiles or executes user-provided code.
 /// </summary>
-public sealed class FormulaEvaluator
+public sealed class FormulaEvaluator : IFormulaEvaluator
 {
     public FormulaEvaluationResult Evaluate(
         FormulaDefinition formula,
