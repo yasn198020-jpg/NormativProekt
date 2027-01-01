@@ -226,8 +226,22 @@ public sealed class RequirementApplicabilityEvaluator : IRequirementApplicabilit
         if (condition.Operator == ConditionOperator.DoesNotExist)
             return ConditionEvaluation.NotApplicable;
 
-        if (value.ValueType.ToString() != condition.ValueType?.ToString())
+        var valueTypeMatches = condition.ValueType switch
+        {
+            ConditionValueType.Text => value.ValueType == CharacteristicValueType.Text,
+            ConditionValueType.Number => value.ValueType == CharacteristicValueType.Number,
+            ConditionValueType.Boolean => value.ValueType == CharacteristicValueType.Boolean,
+            ConditionValueType.Date => value.ValueType == CharacteristicValueType.Date,
+            _ => false
+        };
+        if (!valueTypeMatches)
             return ConditionEvaluation.Uncertain;
+
+        if (condition.ValueType == ConditionValueType.Number
+            && !string.Equals(value.UnitCode, condition.UnitCode, StringComparison.Ordinal))
+        {
+            return ConditionEvaluation.Uncertain;
+        }
 
         bool comparison;
         switch (condition.ValueType)
