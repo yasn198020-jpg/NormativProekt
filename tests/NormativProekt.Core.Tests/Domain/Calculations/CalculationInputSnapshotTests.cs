@@ -1,4 +1,5 @@
 using NormativProekt.Core.Domain.Calculations;
+using NormativProekt.Core.Domain.Objects;
 
 namespace NormativProekt.Core.Tests.Domain.Calculations;
 
@@ -11,12 +12,12 @@ public sealed class CalculationInputSnapshotTests
         var calculationId = Guid.NewGuid();
         var sourceId = Guid.NewGuid();
         var snapshot = new CalculationInputSnapshot(
-            calculationId, "total-area", CalculationValueType.Number, "UserInput",
+            calculationId, "total-area", CalculationValueType.Number, CharacteristicValueOrigin.UserInput,
             numberValue: 1500m, unitCode: "m2", sourceReferenceId: sourceId);
 
         Assert.AreEqual(calculationId, snapshot.CalculationId);
         Assert.AreEqual(1500m, snapshot.NumberValue);
-        Assert.AreEqual("UserInput", snapshot.Origin);
+        Assert.AreEqual(CharacteristicValueOrigin.UserInput, snapshot.Origin);
         Assert.AreEqual(sourceId, snapshot.SourceReferenceId);
     }
 
@@ -24,9 +25,9 @@ public sealed class CalculationInputSnapshotTests
     public void InputSnapshot_RejectsAmbiguousValuesAndUnitOnText()
     {
         Assert.ThrowsExactly<ArgumentException>(() => new CalculationInputSnapshot(
-            Guid.NewGuid(), "area", CalculationValueType.Number, "UserInput"));
+            Guid.NewGuid(), "area", CalculationValueType.Number, CharacteristicValueOrigin.UserInput));
         Assert.ThrowsExactly<ArgumentException>(() => new CalculationInputSnapshot(
-            Guid.NewGuid(), "area", CalculationValueType.Text, "UserInput",
+            Guid.NewGuid(), "area", CalculationValueType.Text, CharacteristicValueOrigin.UserInput,
             textValue: "100", unitCode: "m2"));
     }
 
