@@ -15,6 +15,11 @@ public sealed class FormulaEvaluator
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(inputs);
 
+        if (formula.VerificationStatus != FormulaVerificationStatus.Verified)
+        {
+            return FormulaEvaluationResult.Failure("Formula has not been verified and cannot be evaluated for a confirmed result.");
+        }
+
         var nodeItems = nodes.ToArray();
         var inputItems = inputs.ToArray();
         if (inputItems.Any(x => x is null))
