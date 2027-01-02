@@ -92,7 +92,7 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
                     editionId,
                     reader.GetString(10),
                     (DocumentSourceType)reader.GetInt32(11),
-                    DateTimeOffset.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                    DateTimeOffset.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.None),
                     ReadNullableString(reader, 13),
                     (SourceVerificationStatus)reader.GetInt32(14),
                     Guid.Parse(reader.GetString(9)),
