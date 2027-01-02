@@ -59,11 +59,11 @@ public sealed class SqlitePdfTextExtractionRepository
                 INSERT INTO document_text_extractions
                     (id, edition_id, original_file_id, derived_file_id, status,
                      page_count, character_count, extractor, diagnostic,
-                     extracted_at_utc, original_sha256, metadata_json)
+                     extracted_at_utc, original_sha256, metadata_json, ocr_metadata_json)
                 VALUES
                     ($id, $editionId, $originalId, $derivedId, $status,
                      $pageCount, $characterCount, $extractor, $diagnostic,
-                     $extractedAt, $originalSha256, $metadataJson);
+                     $extractedAt, $originalSha256, $metadataJson, $ocrMetadataJson);
                 """;
             command.Parameters.AddWithValue("$id", Guid.NewGuid().ToString("D"));
             command.Parameters.AddWithValue("$editionId", originalFile.EditionId.ToString("D"));
@@ -79,6 +79,9 @@ public sealed class SqlitePdfTextExtractionRepository
             command.Parameters.AddWithValue(
                 "$metadataJson",
                 (object?) (result.Metadata is null ? null : JsonSerializer.Serialize(result.Metadata)) ?? DBNull.Value);
+            command.Parameters.AddWithValue(
+                "$ocrMetadataJson",
+                (object?)(result.OcrMetadata is null ? null : JsonSerializer.Serialize(result.OcrMetadata)) ?? DBNull.Value);
             await command.ExecuteNonQueryAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
