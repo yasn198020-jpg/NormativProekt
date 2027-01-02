@@ -17,6 +17,7 @@ public sealed class WindowsApplicationServices
         WindowsSqliteDatabase database,
         IFileStorage fileStorage,
         DocumentArchiveService documentArchive,
+        IDocumentCatalogRepository documentCatalog,
         WindowsApplicationLogger logger,
         WindowsErrorHandler errorHandler,
         ICalculationModuleRegistry calculationModules)
@@ -25,6 +26,7 @@ public sealed class WindowsApplicationServices
         Database = database;
         FileStorage = fileStorage;
         DocumentArchive = documentArchive;
+        DocumentCatalog = documentCatalog;
         Logger = logger;
         ErrorHandler = errorHandler;
         CalculationModules = calculationModules;
@@ -37,6 +39,8 @@ public sealed class WindowsApplicationServices
     public IFileStorage FileStorage { get; }
 
     public DocumentArchiveService DocumentArchive { get; }
+
+    public IDocumentCatalogRepository DocumentCatalog { get; }
 
     public WindowsApplicationLogger Logger { get; }
 
@@ -54,6 +58,7 @@ public sealed class WindowsApplicationServices
         var fileStorage = new WindowsFileStorage(storagePaths);
         var acquisitionRepository = new SqliteDocumentAcquisitionRepository(database);
         var documentArchive = new DocumentArchiveService(fileStorage, acquisitionRepository);
+        IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
 
         // No production calculation module exists yet. Do not register a fake
         // Parking implementation merely to populate the application registry.
@@ -72,6 +77,7 @@ public sealed class WindowsApplicationServices
             database,
             fileStorage,
             documentArchive,
+            documentCatalog,
             logger,
             errorHandler,
             calculationModules);
