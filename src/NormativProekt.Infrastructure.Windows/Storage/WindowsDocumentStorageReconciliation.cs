@@ -28,6 +28,7 @@ public enum DocumentStorageIssueKind
     PayloadPathMismatch,
     PayloadIntegrityMismatch,
     CatalogEntryWithoutMetadata,
+    CatalogMetadataMismatch,
     UnreadablePayload,
     UnreadableMetadata
 }
@@ -76,7 +77,8 @@ public sealed class WindowsDocumentStorageReconciliation
     public async Task<DocumentStorageReconciliationReport> InspectAsync(
         CancellationToken cancellationToken = default)
     {
-        var catalogedIds = await ReadCatalogedIdsAsync(cancellationToken);
+        var catalogedFiles = await ReadCatalogedFilesAsync(cancellationToken);
+        var catalogedIds = catalogedFiles.Keys.ToHashSet();
         var issues = new List<DocumentStorageIssue>();
         var candidates = new List<UncatalogedDocumentFile>();
         var unusableMetadataIds = new HashSet<Guid>();
@@ -84,6 +86,7 @@ public sealed class WindowsDocumentStorageReconciliation
             issues, unusableMetadataIds, cancellationToken);
 
         InspectMetadataWithoutPayload(metadataById, issues, cancellationToken);
+        InspectCatalogMetadata(catalogedFiles, metadataById, issues, cancellationToken);
 
         foreach (var (root, kind) in new[]
                  {
@@ -220,24 +223,86 @@ public sealed class WindowsDocumentStorageReconciliation
             issues.OrderBy(item => item.Kind).ThenBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
-    private async Task<HashSet<Guid>> ReadCatalogedIdsAsync(CancellationToken cancellationToken)
+    private sealed record CatalogedDocumentFile(
+        Guid Id,
+        Guid EditionId,
+        int Kind,
+        string FileName,
+        string MediaType,
+        long Length,
+        string Sha256,
+        string StoredAtUtc);
+
+    private async Task<Dictionary<Guid, CatalogedDocumentFile>> ReadCatalogedFilesAsync(
+        CancellationToken cancellationToken)
     {
-        var result = new HashSet<Guid>();
+        var result = new Dictionary<Guid, CatalogedDocumentFile>();
         await using var connection = await _database.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id FROM stored_document_files;";
+        command.CommandText = """
+            SELECT id, edition_id, kind, file_name, media_type, length, sha256, stored_at_utc
+            FROM stored_document_files;
+            """;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         while (await reader.ReadAsync(cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!Guid.TryParse(reader.GetString(0), out var id))
+            if (!Guid.TryParse(reader.GetString(0), out var id) ||
+                !Guid.TryParse(reader.GetString(1), out var editionId))
                 throw new InvalidDataException(
-                    "The document catalog contains an invalid stored-file identifier.");
-            result.Add(id);
+                    "The document catalog contains an invalid stored-file or edition identifier.");
+
+            result.Add(id, new CatalogedDocumentFile(
+                id,
+                editionId,
+                reader.GetInt32(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.GetInt64(5),
+                reader.GetString(6),
+                reader.GetString(7)));
         }
 
         return result;
+    }
+
+    private static void InspectCatalogMetadata(
+        IReadOnlyDictionary<Guid, CatalogedDocumentFile> catalogedFiles,
+        IReadOnlyDictionary<Guid, StoredDocumentFile> metadataById,
+        List<DocumentStorageIssue> issues,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (fileId, cataloged) in catalogedFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!metadataById.TryGetValue(fileId, out var metadata))
+                continue;
+
+            var timestampMatches =
+                DateTimeOffset.TryParse(
+                    cataloged.StoredAtUtc,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind,
+                    out var catalogedTimestamp) &&
+                catalogedTimestamp == metadata.StoredAtUtc;
+
+            if (cataloged.EditionId != metadata.EditionId ||
+                cataloged.Kind != (int)metadata.Kind ||
+                !string.Equals(cataloged.FileName, metadata.FileName, StringComparison.Ordinal) ||
+                !string.Equals(cataloged.MediaType, metadata.MediaType, StringComparison.Ordinal) ||
+                cataloged.Length != metadata.Length ||
+                !string.Equals(cataloged.Sha256, metadata.Sha256, StringComparison.Ordinal) ||
+                !timestampMatches)
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.CatalogMetadataMismatch,
+                    fileId.ToString("N"),
+                    "Запись stored_document_files в SQLite не совпадает с JSON-метаданными.",
+                    fileId,
+                    metadata.EditionId));
+            }
+        }
     }
 
     private async Task<Dictionary<Guid, StoredDocumentFile>> ReadMetadataIndexAsync(
