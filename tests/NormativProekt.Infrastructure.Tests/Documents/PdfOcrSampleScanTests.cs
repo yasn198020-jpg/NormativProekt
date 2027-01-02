@@ -14,6 +14,10 @@ public sealed class PdfOcrSampleScanTests
     [TestMethod]
     public async Task ExtractAsync_RecognizesRussianTextFromImageOnlyPdfPage()
     {
+        var languageDataPath = Path.Combine(AppContext.BaseDirectory, "tessdata", "rus.traineddata");
+        Assert.IsTrue(File.Exists(languageDataPath),
+            $"Russian Tesseract language data was not copied to the test output: {languageDataPath}");
+
         var pdfBytes = CreateScannedPdf();
         await using var input = new MemoryStream(pdfBytes);
         var extractor = new PdfOcrFallbackTextExtractor(
