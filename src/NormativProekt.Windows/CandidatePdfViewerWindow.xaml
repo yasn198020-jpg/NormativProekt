@@ -1,0 +1,28 @@
+<Window x:Class="NormativProekt.Windows.CandidatePdfViewerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Просмотр публикации-кандидата" Width="1100" Height="820"
+        MinWidth="760" MinHeight="600" WindowStartupLocation="CenterOwner" Background="#EEF1F5">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="White" Padding="14" BorderBrush="#D9DFE8" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <TextBlock x:Name="FileTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Provenance" Margin="0,5,0,0" FontSize="11" Foreground="#53647A" TextWrapping="Wrap"/>
+                <TextBlock Text="PDF-кандидат не является архивным оригиналом. Просмотр не подтверждает подлинность, юридическую силу или применимость." Margin="0,5,0,0" FontSize="11" Foreground="#9A642B" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="White" Padding="10" BorderBrush="#D9DFE8" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button x:Name="PreviousButton" Content="← Предыдущая" Click="Previous_Click" Padding="12,6" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="PageLabel" VerticalAlignment="Center" MinWidth="100" TextAlignment="Center"/>
+                    <Button x:Name="NextButton" Content="Следующая →" Click="Next_Click" Padding="12,6" Margin="8,0,0,0"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Зафиксировать просмотр…" Click="Inspect_Click" Padding="12,6"/>
+            </DockPanel>
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <Image x:Name="PageImage" Stretch="Uniform" HorizontalAlignment="Center"/>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
