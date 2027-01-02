@@ -90,6 +90,13 @@ public sealed class WindowsSqliteDatabase
             "PDF document metadata",
             PdfDocumentMetadataSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            4,
+            "PDF OCR provenance",
+            PdfOcrMetadataSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -146,6 +153,11 @@ public sealed class WindowsSqliteDatabase
     private const string PdfDocumentMetadataSchema = """
         ALTER TABLE document_text_extractions
             ADD COLUMN metadata_json TEXT NULL;
+        """;
+
+    private const string PdfOcrMetadataSchema = """
+        ALTER TABLE document_text_extractions
+            ADD COLUMN ocr_metadata_json TEXT NULL;
         """;
 
     private const string PdfTextExtractionSchema = """
