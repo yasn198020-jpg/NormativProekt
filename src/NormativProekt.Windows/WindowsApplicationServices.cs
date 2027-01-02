@@ -134,7 +134,8 @@ public sealed class WindowsApplicationServices
         var documentUpdateCandidateScan = new DocumentUpdateCandidateScanService(
             source, documentCatalog, documentUpdateCandidates);
         var documentUpdateContentCheck = new DocumentUpdateContentCheckService(
-            source, documentCatalog, fileStorage, documentUpdateContentChecks);
+            source, documentCatalog, fileStorage, documentUpdateContentChecks,
+            candidateArtifacts, candidatePdfStorage);
         var documentUpdateTextComparison = new DocumentUpdateTextComparisonService(
             source, documentCatalog, fileStorage, new SqlitePdfTextExtractionRepository(database),
             pdfTextExtractor, documentUpdateTextComparisons);
