@@ -352,6 +352,29 @@ public sealed class WindowsFileStorageTests
     }
 
     [TestMethod]
+    public async Task Reconciliation_ReportsDuplicateMetadataIdentifiers()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var storage = CreateStorage();
+        var stored = await storage.StoreOriginalAsync(
+            Guid.NewGuid(), "duplicate-metadata.pdf", "application/pdf", new MemoryStream([6, 7, 8]));
+
+        var originalMetadataPath = Path.Combine(_paths.MetadataDirectory, $"{stored.Id:N}.json");
+        var duplicateMetadataPath = Path.Combine(
+            _paths.MetadataDirectory, $"{Guid.NewGuid():N}.json");
+        await File.Copy(originalMetadataPath, duplicateMetadataPath);
+
+        var report = await new WindowsDocumentStorageReconciliation(_paths, database).InspectAsync();
+
+        Assert.IsTrue(report.Issues.Any(issue =>
+            issue.Kind == DocumentStorageIssueKind.DuplicateMetadata &&
+            issue.FileId == stored.Id));
+        Assert.IsTrue(File.Exists(originalMetadataPath));
+        Assert.IsTrue(File.Exists(duplicateMetadataPath));
+    }
+
+    [TestMethod]
     public async Task Reconciliation_ReportsIntegrityMismatchForCatalogedPayload()
     {
         var database = new WindowsSqliteDatabase(_paths);
