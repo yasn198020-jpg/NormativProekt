@@ -52,8 +52,8 @@ public sealed class PdfPigTextExtractorTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
-            await extractor.ExtractAsync(input, cancellation.Token));
+        await AssertThrowsAsync<OperationCanceledException>(
+            () => extractor.ExtractAsync(input, cancellation.Token));
     }
 
     [TestMethod]
@@ -63,8 +63,23 @@ public sealed class PdfPigTextExtractorTests
         await using var input = new MemoryStream(CreatePdf("Unreadable test"));
         input.Dispose();
 
-        await Assert.ThrowsExceptionAsync<ArgumentException>(async () =>
-            await extractor.ExtractAsync(input));
+        await AssertThrowsAsync<ArgumentException>(
+            () => extractor.ExtractAsync(input));
+    }
+
+    private static async Task AssertThrowsAsync<TException>(Func<Task> action)
+        where TException : Exception
+    {
+        try
+        {
+            await action();
+        }
+        catch (TException)
+        {
+            return;
+        }
+
+        Assert.Fail($"Expected exception of type {typeof(TException).Name}.");
     }
 
     private static byte[] CreatePdf(params string[] pageTexts)
