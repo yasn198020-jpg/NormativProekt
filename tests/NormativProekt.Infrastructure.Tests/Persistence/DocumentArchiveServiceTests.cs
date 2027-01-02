@@ -138,4 +138,49 @@ public sealed class DocumentArchiveServiceTests
         verifyCommand.Parameters.AddWithValue("$fileId", exception.StoredFile.Id.ToString("D"));
         Assert.AreEqual(0, Convert.ToInt32(await verifyCommand.ExecuteScalarAsync()));
     }
+
+    [TestMethod]
+    public async Task CatalogSearchAsync_ReturnsEditionProvenanceAndOriginalFileMetadata()
+    {
+        var document = new NormativeDocument("СП CATALOG", "Каталоговый документ для поиска");
+        var edition = new DocumentEdition(
+            document.Id, "Редакция каталога", publishedOn: new DateOnly(2026, 11, 15));
+        var sourceInfo = new RegulatoryDocumentSourceInfo(
+            "catalog-test", "Тестовый официальный источник", DocumentSourceType.Official);
+        var reference = new RegulatoryDocumentReference(sourceInfo.Code, "registry-item-42");
+        var bytes = "%PDF-1.7 catalog test"u8.ToArray();
+        using var content = new MemoryStream(bytes);
+        var download = new RegulatoryDocumentDownload(
+            content,
+            "catalog-original.pdf",
+            "application/pdf",
+            bytes.Length,
+            new Uri("https://example.test/documents/42.pdf"),
+            DocumentAcquisitionTransport.Https);
+
+        var storage = new WindowsFileStorage(_paths);
+        var archive = new DocumentArchiveService(
+            storage, new SqliteDocumentAcquisitionRepository(_database));
+        var stored = await archive.StoreOriginalAsync(
+            document, edition, sourceInfo, reference, download, DateTimeOffset.UtcNow);
+
+        var catalog = new SqliteDocumentCatalogRepository(_database);
+        var results = await catalog.SearchAsync("каталоговый");
+
+        Assert.AreEqual(1, results.Count);
+        var result = results[0];
+        Assert.AreEqual(document.Id, result.Document.Id);
+        Assert.AreEqual(document.Designation, result.Document.Designation);
+        Assert.AreEqual(edition.Id, result.Edition.Id);
+        Assert.AreEqual(edition.EditionLabel, result.Edition.EditionLabel);
+        Assert.AreEqual(1, result.Sources.Count);
+        Assert.AreEqual(reference.Locator, result.Sources[0].Locator);
+        Assert.AreEqual(SourceVerificationStatus.PendingReview, result.Sources[0].VerificationStatus);
+        Assert.AreEqual(DocumentAcquisitionTransport.Https, result.Sources[0].Transport);
+        Assert.IsNotNull(result.OriginalFile);
+        Assert.AreEqual(stored.Id, result.OriginalFile.Id);
+        Assert.AreEqual(stored.Sha256, result.OriginalFile.Sha256);
+
+        Assert.AreEqual(0, (await catalog.SearchAsync("нет такого документа")).Count);
+    }
 }
