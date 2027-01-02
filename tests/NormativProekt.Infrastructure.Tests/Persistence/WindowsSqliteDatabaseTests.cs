@@ -103,10 +103,12 @@ public sealed class WindowsSqliteDatabaseTests
         CollectionAssert.AreEqual(
             new[]
             {
+                "document_candidate_artifacts",
+                "document_candidate_inspections",
                 "document_editions",
                 "document_sources",
                 "document_text_extractions",
-                "document_candidate_artifacts",\n                "document_candidate_inspections",\n                "document_update_candidate_reviews",
+                "document_update_candidate_reviews",
                 "document_update_candidates",
                 "document_update_content_checks",
                 "document_update_text_comparisons",
