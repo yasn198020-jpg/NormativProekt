@@ -283,7 +283,7 @@ public sealed class WindowsDocumentStorageReconciliation
                 DateTimeOffset.TryParse(
                     cataloged.StoredAtUtc,
                     System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.RoundtripKind,
+                    System.Globalization.DateTimeStyles.None,
                     out var catalogedTimestamp) &&
                 catalogedTimestamp == metadata.StoredAtUtc;
 
