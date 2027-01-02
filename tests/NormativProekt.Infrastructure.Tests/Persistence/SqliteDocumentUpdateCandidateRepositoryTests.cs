@@ -89,6 +89,73 @@ public sealed class SqliteDocumentUpdateCandidateRepositoryTests
     }
 
     [TestMethod]
+    public async Task ConfirmKnownEditionAsync_StoresAppendOnlyManualLinkAndRemovesCandidateFromPending()
+    {
+        var repository = new SqliteDocumentUpdateCandidateRepository(_database);
+        var candidate = CreateCandidate("source", "publication-1");
+        await repository.AddAsync(candidate);
+        var editionId = await InsertEditionAsync();
+
+        Assert.IsTrue(await repository.ConfirmKnownEditionAsync(
+            candidate.Id, editionId, DateTimeOffset.Parse("2027-01-02T12:00:00Z")));
+
+        var confirmed = await repository.GetByIdAsync(candidate.Id);
+        Assert.IsNotNull(confirmed);
+        Assert.AreEqual(DocumentUpdateCandidateKind.KnownPublication, confirmed.Kind);
+        Assert.AreEqual(editionId, confirmed.KnownEditionId);
+        Assert.AreEqual(0, (await repository.GetPendingAsync()).Count);
+
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM document_update_candidate_reviews WHERE candidate_id = $id;";
+        command.Parameters.AddWithValue("$id", candidate.Id.ToString("D"));
+        Assert.AreEqual(1, Convert.ToInt32(await command.ExecuteScalarAsync()));
+    }
+
+    [TestMethod]
+    public async Task ConfirmKnownEditionAsync_DoesNotOverwriteExistingManualDecision()
+    {
+        var repository = new SqliteDocumentUpdateCandidateRepository(_database);
+        var candidate = CreateCandidate("source", "publication-2");
+        await repository.AddAsync(candidate);
+        var firstEdition = await InsertEditionAsync();
+        var secondEdition = await InsertEditionAsync();
+
+        Assert.IsTrue(await repository.ConfirmKnownEditionAsync(candidate.Id, firstEdition, DateTimeOffset.UtcNow));
+        Assert.IsFalse(await repository.ConfirmKnownEditionAsync(candidate.Id, secondEdition, DateTimeOffset.UtcNow));
+
+        var confirmed = await repository.GetByIdAsync(candidate.Id);
+        Assert.AreEqual(firstEdition, confirmed!.KnownEditionId);
+    }
+
+    [TestMethod]
+    public async Task GetByIdAsync_ReturnsNullForUnknownCandidate()
+    {
+        var repository = new SqliteDocumentUpdateCandidateRepository(_database);
+        Assert.IsNull(await repository.GetByIdAsync(Guid.NewGuid()));
+    }
+
+    private async Task<Guid> InsertEditionAsync()
+    {
+        var documentId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO normative_documents (id, designation, title, created_at_utc, updated_at_utc)
+            VALUES ($documentId, 'СП TEST', 'Test document', $now, $now);
+            INSERT INTO document_editions (id, document_id, created_at_utc)
+            VALUES ($editionId, $documentId, $now);
+            """;
+        command.Parameters.AddWithValue("$documentId", documentId.ToString("D"));
+        command.Parameters.AddWithValue("$editionId", editionId.ToString("D"));
+        command.Parameters.AddWithValue("$now", now);
+        await command.ExecuteNonQueryAsync();
+        return editionId;
+    }
+
+    [TestMethod]
     public async Task InitializeAsync_RecordsMigrationFiveAndCandidateTable()
     {
         await _database.InitializeAsync();
@@ -97,12 +164,12 @@ public sealed class SqliteDocumentUpdateCandidateRepositoryTests
         command.CommandText = """
             SELECT
                 (SELECT COUNT(*) FROM schema_migrations WHERE version = 5),
-                (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'document_update_candidates');
+                (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('document_update_candidates', 'document_update_candidate_reviews'));
             """;
         await using var reader = await command.ExecuteReaderAsync();
         Assert.IsTrue(await reader.ReadAsync());
         Assert.AreEqual(1, reader.GetInt32(0));
-        Assert.AreEqual(1, reader.GetInt32(1));
+        Assert.AreEqual(2, reader.GetInt32(1));
     }
 
     [TestMethod]

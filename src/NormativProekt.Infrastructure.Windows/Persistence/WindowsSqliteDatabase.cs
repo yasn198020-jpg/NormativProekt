@@ -125,6 +125,13 @@ public sealed class WindowsSqliteDatabase
             "Document update text comparison history",
             DocumentUpdateTextComparisonsSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            9,
+            "Manual publication-to-edition review decisions",
+            DocumentUpdateCandidateReviewsSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -177,6 +184,20 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string DocumentUpdateCandidateReviewsSchema = """
+        CREATE TABLE document_update_candidate_reviews (
+            candidate_id TEXT NOT NULL PRIMARY KEY,
+            edition_id TEXT NOT NULL,
+            confirmed_at_utc TEXT NOT NULL,
+            FOREIGN KEY (candidate_id) REFERENCES document_update_candidates(id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (edition_id) REFERENCES document_editions(id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT
+        );
+        CREATE INDEX ix_document_update_candidate_reviews_edition
+            ON document_update_candidate_reviews(edition_id);
+        """;
 
     private const string DocumentUpdateTextComparisonsSchema = """
         CREATE TABLE document_update_text_comparisons (

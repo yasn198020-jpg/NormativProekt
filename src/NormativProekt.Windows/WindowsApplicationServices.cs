@@ -1,9 +1,11 @@
 using NormativProekt.Core.Contracts;
 using NormativProekt.Core.Modules;
+using NormativProekt.Core.Services.Documents;
 using NormativProekt.Infrastructure.Windows.Documents;
 using NormativProekt.Infrastructure.Windows.Logging;
 using NormativProekt.Infrastructure.Windows.Persistence;
 using NormativProekt.Infrastructure.Windows.Storage;
+using NormativProekt.Infrastructure.Windows.Sources;
 
 namespace NormativProekt.Windows;
 
@@ -20,6 +22,11 @@ public sealed class WindowsApplicationServices
         PdfTextExtractionArchiveService pdfTextExtractionArchive,
         IDocumentCatalogRepository documentCatalog,
         IDocumentUpdateCandidateRepository documentUpdateCandidates,
+        IDocumentUpdateCandidateReviewRepository documentUpdateCandidateReviews,
+        DocumentUpdateCandidateReviewService documentUpdateCandidateReviewService,
+        DocumentUpdateCandidateScanService documentUpdateCandidateScan,
+        DocumentUpdateContentCheckService documentUpdateContentCheckService,
+        DocumentUpdateTextComparisonService documentUpdateTextComparisonService,
         IDocumentUpdateContentCheckRepository documentUpdateContentChecks,
         IDocumentUpdateTextComparisonRepository documentUpdateTextComparisons,
         WindowsDocumentStorageReconciliation documentStorageReconciliation,
@@ -35,6 +42,11 @@ public sealed class WindowsApplicationServices
         PdfTextExtractionArchive = pdfTextExtractionArchive;
         DocumentCatalog = documentCatalog;
         DocumentUpdateCandidates = documentUpdateCandidates;
+        DocumentUpdateCandidateReviews = documentUpdateCandidateReviews;
+        DocumentUpdateCandidateReview = documentUpdateCandidateReviewService;
+        DocumentUpdateCandidateScan = documentUpdateCandidateScan;
+        DocumentUpdateContentCheck = documentUpdateContentCheckService;
+        DocumentUpdateTextComparison = documentUpdateTextComparisonService;
         DocumentUpdateContentChecks = documentUpdateContentChecks;
         DocumentUpdateTextComparisons = documentUpdateTextComparisons;
         DocumentStorageReconciliation = documentStorageReconciliation;
@@ -57,6 +69,16 @@ public sealed class WindowsApplicationServices
     public IDocumentCatalogRepository DocumentCatalog { get; }
 
     public IDocumentUpdateCandidateRepository DocumentUpdateCandidates { get; }
+
+    public IDocumentUpdateCandidateReviewRepository DocumentUpdateCandidateReviews { get; }
+
+    public DocumentUpdateCandidateReviewService DocumentUpdateCandidateReview { get; }
+
+    public DocumentUpdateCandidateScanService DocumentUpdateCandidateScan { get; }
+
+    public DocumentUpdateContentCheckService DocumentUpdateContentCheck { get; }
+
+    public DocumentUpdateTextComparisonService DocumentUpdateTextComparison { get; }
 
     public IDocumentUpdateContentCheckRepository DocumentUpdateContentChecks { get; }
 
@@ -82,16 +104,29 @@ public sealed class WindowsApplicationServices
         var fileStorage = new WindowsFileStorage(storagePaths);
         var acquisitionRepository = new SqliteDocumentAcquisitionRepository(database);
         var documentArchive = new DocumentArchiveService(fileStorage, acquisitionRepository);
+        IPdfTextExtractor pdfTextExtractor = new PdfOcrFallbackTextExtractor(
+            new PdfPigTextExtractor(),
+            new PdfToImageTesseractOcr());
         var pdfTextExtractionArchive = new PdfTextExtractionArchiveService(
             fileStorage,
-            new PdfOcrFallbackTextExtractor(
-                new PdfPigTextExtractor(),
-                new PdfToImageTesseractOcr()),
+            pdfTextExtractor,
             new SqlitePdfTextExtractionRepository(database));
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
-        IDocumentUpdateCandidateRepository documentUpdateCandidates = new SqliteDocumentUpdateCandidateRepository(database);
+        var candidateRepository = new SqliteDocumentUpdateCandidateRepository(database);
+        IDocumentUpdateCandidateRepository documentUpdateCandidates = candidateRepository;
+        IDocumentUpdateCandidateReviewRepository documentUpdateCandidateReviews = candidateRepository;
         IDocumentUpdateContentCheckRepository documentUpdateContentChecks = new SqliteDocumentUpdateContentCheckRepository(database);
         IDocumentUpdateTextComparisonRepository documentUpdateTextComparisons = new SqliteDocumentUpdateTextComparisonRepository(database);
+        var source = new PravoPublicationDocumentSource(new HttpClient { Timeout = TimeSpan.FromSeconds(90) });
+        var documentUpdateCandidateReview = new DocumentUpdateCandidateReviewService(
+            documentUpdateCandidateReviews, documentCatalog);
+        var documentUpdateCandidateScan = new DocumentUpdateCandidateScanService(
+            source, documentCatalog, documentUpdateCandidates);
+        var documentUpdateContentCheck = new DocumentUpdateContentCheckService(
+            source, documentCatalog, fileStorage, documentUpdateContentChecks);
+        var documentUpdateTextComparison = new DocumentUpdateTextComparisonService(
+            source, documentCatalog, fileStorage, new SqlitePdfTextExtractionRepository(database),
+            pdfTextExtractor, documentUpdateTextComparisons);
         var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
         var documentFileRecovery = new DocumentFileRecoveryService(
             fileStorage, new SqliteDocumentFileRecoveryRepository(database));
@@ -116,6 +151,11 @@ public sealed class WindowsApplicationServices
             pdfTextExtractionArchive,
             documentCatalog,
             documentUpdateCandidates,
+            documentUpdateCandidateReviews,
+            documentUpdateCandidateReview,
+            documentUpdateCandidateScan,
+            documentUpdateContentCheck,
+            documentUpdateTextComparison,
             documentUpdateContentChecks,
             documentUpdateTextComparisons,
             documentStorageReconciliation,

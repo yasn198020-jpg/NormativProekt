@@ -7,6 +7,8 @@ public partial class MainWindow : System.Windows.Window
         ArgumentNullException.ThrowIfNull(services);
 
         InitializeComponent();
-        DataContext = new MainWindowViewModel(services);
+        var viewModel = new MainWindowViewModel(services);
+        DataContext = viewModel;
+        Loaded += async (_, _) => await viewModel.InitializeAsync();
     }
 }
