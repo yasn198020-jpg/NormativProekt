@@ -178,6 +178,7 @@ public sealed class WindowsSqliteDatabaseTests
                 """;
             editionCommand.Parameters.AddWithValue("$id", editionId);
             editionCommand.Parameters.AddWithValue("$documentId", documentId);
+            editionCommand.Parameters.AddWithValue("$now", now);
             await editionCommand.ExecuteNonQueryAsync();
         }
 
