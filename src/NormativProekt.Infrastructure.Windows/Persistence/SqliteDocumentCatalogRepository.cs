@@ -35,22 +35,29 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
         await using var connection = await _database.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
+            WITH page AS (
+                SELECT e.id
+                FROM document_editions e
+                INNER JOIN normative_documents d ON d.id = e.document_id
+                WHERE
+                    ($pattern IS NULL OR
+                     d.designation COLLATE NOCASE LIKE $pattern ESCAPE '\\' OR
+                     d.title COLLATE NOCASE LIKE $pattern ESCAPE '\\')
+                ORDER BY d.designation COLLATE NOCASE, e.published_on DESC, e.id
+                LIMIT $pageSize OFFSET $offset
+            )
             SELECT
                 d.id, d.designation, d.title,
                 e.id, e.edition_label, e.adopted_on, e.published_on, e.effective_from, e.ceased_on,
                 s.id, s.locator, s.source_type, s.retrieved_at_utc, s.content_sha256,
                 s.verification_status, s.acquisition_uri, s.transport,
                 f.id, f.kind, f.file_name, f.media_type, f.length, f.sha256, f.stored_at_utc
-            FROM document_editions e
+            FROM page p
+            INNER JOIN document_editions e ON e.id = p.id
             INNER JOIN normative_documents d ON d.id = e.document_id
             LEFT JOIN document_sources s ON s.edition_id = e.id
             LEFT JOIN stored_document_files f ON f.edition_id = e.id AND f.kind = 1
-            WHERE
-                ($pattern IS NULL OR
-                 d.designation COLLATE NOCASE LIKE $pattern ESCAPE '\' OR
-                 d.title COLLATE NOCASE LIKE $pattern ESCAPE '\')
-            ORDER BY d.designation COLLATE NOCASE, e.published_on DESC, e.id
-            LIMIT $pageSize OFFSET $offset;
+            ORDER BY d.designation COLLATE NOCASE, e.published_on DESC, e.id, s.id;
             """;
         command.Parameters.AddWithValue("$pattern", (object?)pattern ?? DBNull.Value);
         command.Parameters.AddWithValue("$pageSize", pageSize);
