@@ -84,6 +84,47 @@ public sealed class PdfTextExtractionArchiveServiceTests
     }
 
     [TestMethod]
+    public async Task ExtractAndStoreAsync_WhenCatalogCommitFails_PreservesDerivedFileForReconciliation()
+    {
+        var original = await StoreAndRegisterOriginalAsync(CreatePdf("Persisted payload before catalog commit"));
+        await using (var connection = await _database.OpenConnectionAsync())
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "DELETE FROM stored_document_files WHERE id = $id;";
+            command.Parameters.AddWithValue("$id", original.Id.ToString("D"));
+            Assert.AreEqual(1, await command.ExecuteNonQueryAsync());
+        }
+
+        PdfTextExtractionArchivePersistenceException? captured = null;
+        try
+        {
+            await CreateService().ExtractAndStoreAsync(original.Id);
+            Assert.Fail("Expected catalog persistence to fail after the derived file was stored.");
+        }
+        catch (PdfTextExtractionArchivePersistenceException exception)
+        {
+            captured = exception;
+        }
+
+        Assert.IsNotNull(captured);
+        Assert.AreEqual(original.Id, captured.OriginalFile.Id);
+        Assert.AreEqual(PdfTextExtractionStatus.Succeeded, captured.Extraction.Status);
+        Assert.AreEqual(StoredDocumentFileKind.Derived, captured.DerivedFile.Kind);
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(captured.DerivedFile.Id));
+        Assert.IsNotNull(await _storage.GetMetadataAsync(captured.DerivedFile.Id));
+
+        await using var verifyConnection = await _database.OpenConnectionAsync();
+        await using var verifyCommand = verifyConnection.CreateCommand();
+        verifyCommand.CommandText = """
+            SELECT COUNT(*)
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId;
+            """;
+        verifyCommand.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        Assert.AreEqual(0L, (long)(await verifyCommand.ExecuteScalarAsync())!);
+    }
+
+    [TestMethod]
     public async Task ExtractAndStoreAsync_ReprocessingAppendsNewDerivedFilesAndHistory()
     {
         var original = await StoreAndRegisterOriginalAsync(CreatePdf("Repeated extraction"));
