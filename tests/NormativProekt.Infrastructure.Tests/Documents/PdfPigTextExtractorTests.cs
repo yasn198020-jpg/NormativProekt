@@ -45,6 +45,20 @@ public sealed class PdfPigTextExtractorTests
     }
 
     [TestMethod]
+    public async Task ExtractAsync_ReturnsFailedForMalformedPdf()
+    {
+        var extractor = new PdfPigTextExtractor();
+        await using var input = new MemoryStream(Encoding.ASCII.GetBytes("not a PDF"));
+
+        var result = await extractor.ExtractAsync(input);
+
+        Assert.AreEqual(PdfTextExtractionStatus.Failed, result.Status);
+        Assert.AreEqual(0, result.PageCount);
+        Assert.AreEqual(0, result.CharacterCount);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(result.Diagnostic));
+    }
+
+    [TestMethod]
     public async Task ExtractAsync_ObservesCancellationBeforeOpeningPdf()
     {
         var extractor = new PdfPigTextExtractor();
