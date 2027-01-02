@@ -38,8 +38,9 @@ public sealed class SqlitePdfTextExtractionRepository
             throw new ArgumentException("The derived text file does not match the successful extraction.", nameof(derivedFile));
         if (result.Status == PdfTextExtractionStatus.Succeeded && derivedFile is null)
             throw new ArgumentException("Successful extraction must have a stored derived text file.", nameof(derivedFile));
-        if (result.Status == PdfTextExtractionStatus.NoTextLayer && derivedFile is not null)
-            throw new ArgumentException("No-text-layer results must not register a derived text file.", nameof(derivedFile));
+        if (result.Status is PdfTextExtractionStatus.NoTextLayer or PdfTextExtractionStatus.Failed &&
+            derivedFile is not null)
+            throw new ArgumentException("Unsuccessful extraction results must not register a derived text file.", nameof(derivedFile));
         if (extractedAtUtc == default)
             throw new ArgumentOutOfRangeException(nameof(extractedAtUtc));
 
