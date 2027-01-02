@@ -16,7 +16,7 @@ public sealed record UncatalogedDocumentFile(
 public enum DocumentStorageIssueKind
 {
     UnexpectedPayloadPath,
-    TemporaryPayloadArtifact,
+    TemporaryStorageArtifact,
     UnexpectedMetadataFile,
     InvalidMetadataFileName,
     CorruptedMetadata,
@@ -108,7 +108,7 @@ public sealed class WindowsDocumentStorageReconciliation
                 if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
                 {
                     issues.Add(new DocumentStorageIssue(
-                        DocumentStorageIssueKind.TemporaryPayloadArtifact,
+                        DocumentStorageIssueKind.TemporaryStorageArtifact,
                         path,
                         "Обнаружен временный файл, оставшийся в каталоге хранилища."));
                     continue;
@@ -325,7 +325,7 @@ public sealed class WindowsDocumentStorageReconciliation
             {
                 issues.Add(new DocumentStorageIssue(
                     name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
-                        ? DocumentStorageIssueKind.TemporaryPayloadArtifact
+                        ? DocumentStorageIssueKind.TemporaryStorageArtifact
                         : DocumentStorageIssueKind.UnexpectedMetadataFile,
                     path,
                     "В каталоге JSON-метаданных найден файл неожиданного типа."));
