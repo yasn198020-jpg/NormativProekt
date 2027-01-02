@@ -363,7 +363,7 @@ public sealed class WindowsFileStorageTests
         var originalMetadataPath = Path.Combine(_paths.MetadataDirectory, $"{stored.Id:N}.json");
         var duplicateMetadataPath = Path.Combine(
             _paths.MetadataDirectory, $"{Guid.NewGuid():N}.json");
-        await File.Copy(originalMetadataPath, duplicateMetadataPath);
+        File.Copy(originalMetadataPath, duplicateMetadataPath);
 
         var report = await new WindowsDocumentStorageReconciliation(_paths, database).InspectAsync();
 
