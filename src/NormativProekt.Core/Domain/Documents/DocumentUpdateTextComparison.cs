@@ -56,9 +56,10 @@ public sealed class DocumentUpdateTextComparison
         if (status != DocumentUpdateTextComparisonStatus.Compared && copy.Length != 0)
             throw new ArgumentException("Only a completed comparison may contain diff segments.", nameof(segments));
         if (status == DocumentUpdateTextComparisonStatus.Compared &&
-            (baselineTextSha256 is null || candidateTextSha256 is null ||
+            (baselineEditionId is null || baselineOriginalFileId is null || baselineTextFileId is null ||
+             baselineTextSha256 is null || candidateTextSha256 is null ||
              baselinePageCount is null || candidatePageCount is null || string.IsNullOrWhiteSpace(candidateExtractor)))
-            throw new ArgumentException("A completed comparison must include both text fingerprints and extraction metadata.");
+            throw new ArgumentException("A completed comparison must include the exact baseline files, both text fingerprints and extraction metadata.");
 
         Id = id ?? Guid.NewGuid();
         CandidateId = candidateId;

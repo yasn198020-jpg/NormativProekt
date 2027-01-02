@@ -85,7 +85,7 @@ public sealed class DocumentUpdateTextComparisonService
         {
             await using var baselineStream = await _files.OpenReadAsync(baselineTextFile.Id, cancellationToken);
             using var reader = new StreamReader(baselineStream, new UTF8Encoding(false, true),
-                detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+                detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
             baselineText = await reader.ReadToEndAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -112,15 +112,15 @@ public sealed class DocumentUpdateTextComparisonService
         PdfTextExtractionResult extraction;
         try
         {
-            if (!string.Equals(download.MediaType, "application/pdf", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(Path.GetExtension(download.FileName), ".pdf", StringComparison.OrdinalIgnoreCase))
-                return await SaveAsync(new DocumentUpdateTextComparison(candidate.Id, comparedAt,
-                    DocumentUpdateTextComparisonStatus.InvalidDownload, editionId, original.Id, baselineTextFile.Id,
-                    acquisitionUri: download.SourceUri, transport: download.Transport,
-                    diagnostic: "The provider download is not identified as a PDF."), cancellationToken);
-
             await using (download.Content)
             {
+                if (!string.Equals(download.MediaType, "application/pdf", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(Path.GetExtension(download.FileName), ".pdf", StringComparison.OrdinalIgnoreCase))
+                    return await SaveAsync(new DocumentUpdateTextComparison(candidate.Id, comparedAt,
+                        DocumentUpdateTextComparisonStatus.InvalidDownload, editionId, original.Id, baselineTextFile.Id,
+                        acquisitionUri: download.SourceUri, transport: download.Transport,
+                        diagnostic: "The provider download is not identified as a PDF."), cancellationToken);
+
                 if (download.ContentLength is not null && download.Content.CanSeek &&
                     download.Content.Length != download.ContentLength.Value)
                     return await SaveAsync(new DocumentUpdateTextComparison(candidate.Id, comparedAt,
