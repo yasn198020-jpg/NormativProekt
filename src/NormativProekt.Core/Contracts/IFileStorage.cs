@@ -162,4 +162,14 @@ public interface IFileStorage
     Task<Stream> OpenReadAsync(
         Guid fileId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Recalculates the stored byte length and SHA-256 and compares them with the
+    /// immutable metadata recorded at acquisition time. Returns false when the file
+    /// or its metadata is missing, or when the stored bytes do not match.
+    /// Invalid metadata is reported as an exception rather than treated as a match.
+    /// </summary>
+    Task<bool> VerifyIntegrityAsync(
+        Guid fileId,
+        CancellationToken cancellationToken = default);
 }
