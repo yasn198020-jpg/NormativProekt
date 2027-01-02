@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Globalization;
 using System.Text;
 using NormativProekt.Core.Contracts;
@@ -63,7 +64,7 @@ public sealed class PdfTextExtractionArchiveServiceTests
         command.CommandText = """
             SELECT x.edition_id, x.original_file_id, x.derived_file_id, x.status,
                    x.page_count, x.character_count, x.extractor, x.original_sha256,
-                   f.kind, f.media_type
+                   x.metadata_json, f.kind, f.media_type
             FROM document_text_extractions x
             JOIN stored_document_files f ON f.id = x.derived_file_id
             WHERE x.original_file_id = $originalId;
@@ -79,8 +80,16 @@ public sealed class PdfTextExtractionArchiveServiceTests
         Assert.AreEqual(result.Extraction.CharacterCount, dbReader.GetInt32(5));
         Assert.AreEqual(result.Extraction.Extractor, dbReader.GetString(6));
         Assert.AreEqual(original.Sha256, dbReader.GetString(7));
-        Assert.AreEqual((int)StoredDocumentFileKind.Derived, dbReader.GetInt32(8));
-        Assert.AreEqual("text/plain; charset=utf-8", dbReader.GetString(9));
+        Assert.IsFalse(dbReader.IsDBNull(8), "PDF metadata must be persisted with the extraction record.");
+        using (var metadataDocument = JsonDocument.Parse(dbReader.GetString(8)))
+        {
+            Assert.AreEqual("Archive test document", metadataDocument.RootElement.GetProperty("Title").GetString());
+            Assert.AreEqual("Archive test author", metadataDocument.RootElement.GetProperty("Author").GetString());
+            Assert.AreEqual(1.4d, metadataDocument.RootElement.GetProperty("PdfVersion").GetDouble());
+            Assert.IsFalse(metadataDocument.RootElement.GetProperty("IsEncrypted").GetBoolean());
+        }
+        Assert.AreEqual((int)StoredDocumentFileKind.Derived, dbReader.GetInt32(9));
+        Assert.AreEqual("text/plain; charset=utf-8", dbReader.GetString(10));
     }
 
     [TestMethod]
@@ -368,19 +377,21 @@ public sealed class PdfTextExtractionArchiveServiceTests
             objects.Add((contentIds[i], $"<< /Length {Encoding.ASCII.GetByteCount(commands)} >>\nstream\n{commands}\nendstream"));
         }
         objects.Add((fontId, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
+        var infoId = fontId + 1;
+        objects.Add((infoId, "<< /Title (Archive test document) /Author (Archive test author) /Subject (PDF metadata persistence) /Keywords (archive; metadata) /Creator (NormativProekt tests) /Producer (PdfPig fixture) /CreationDate (D:20250102030405Z) /ModDate (D:20250103040506Z) >>"));
         using var output = new MemoryStream();
         WriteAscii(output, "%PDF-1.4\n");
-        var offsets = new long[fontId + 1];
+        var offsets = new long[infoId + 1];
         foreach (var item in objects.OrderBy(item => item.Id))
         {
             offsets[item.Id] = output.Position;
             WriteAscii(output, $"{item.Id.ToString(CultureInfo.InvariantCulture)} 0 obj\n{item.Body}\nendobj\n");
         }
         var xrefOffset = output.Position;
-        WriteAscii(output, $"xref\n0 {fontId + 1}\n0000000000 65535 f \n");
-        for (var id = 1; id <= fontId; id++)
+        WriteAscii(output, $"xref\n0 {infoId + 1}\n0000000000 65535 f \n");
+        for (var id = 1; id <= infoId; id++)
             WriteAscii(output, $"{offsets[id].ToString("D10", CultureInfo.InvariantCulture)} 00000 n \n");
-        WriteAscii(output, $"trailer\n<< /Size {fontId + 1} /Root 1 0 R >>\nstartxref\n{xrefOffset.ToString(CultureInfo.InvariantCulture)}\n%%EOF");
+        WriteAscii(output, $"trailer\n<< /Size {infoId + 1} /Root 1 0 R /Info {infoId} 0 R >>\nstartxref\n{xrefOffset.ToString(CultureInfo.InvariantCulture)}\n%%EOF");
         return output.ToArray();
     }
 
