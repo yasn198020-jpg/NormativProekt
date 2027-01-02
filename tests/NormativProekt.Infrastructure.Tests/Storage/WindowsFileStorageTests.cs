@@ -292,6 +292,90 @@ public sealed class WindowsFileStorageTests
 
 
     [TestMethod]
+    public async Task Reconciliation_ReportsUnexpectedPayloadPathsAndTemporaryArtifacts()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+
+        var unexpectedDirectory = Path.Combine(_paths.OriginalsDirectory, "not-an-edition");
+        Directory.CreateDirectory(unexpectedDirectory);
+        await File.WriteAllBytesAsync(
+            Path.Combine(unexpectedDirectory, "not-a-guid.bin"), [1, 2, 3]);
+
+        var editionId = Guid.NewGuid();
+        var canonicalDirectory = Path.Combine(_paths.OriginalsDirectory, editionId.ToString("N"));
+        Directory.CreateDirectory(canonicalDirectory);
+        var temporaryPath = Path.Combine(canonicalDirectory, ".interrupted-write.tmp");
+        await File.WriteAllBytesAsync(temporaryPath, [4, 5, 6]);
+
+        var report = await new WindowsDocumentStorageReconciliation(_paths, database).InspectAsync();
+
+        Assert.IsTrue(report.Issues.Any(issue =>
+            issue.Kind == DocumentStorageIssueKind.UnexpectedPayloadPath &&
+            issue.Path.EndsWith("not-a-guid.bin", StringComparison.Ordinal)));
+        Assert.IsTrue(report.Issues.Any(issue =>
+            issue.Kind == DocumentStorageIssueKind.TemporaryPayloadArtifact &&
+            issue.Path == temporaryPath));
+        Assert.IsTrue(File.Exists(temporaryPath));
+    }
+
+    [TestMethod]
+    public async Task Reconciliation_ReportsCorruptedMetadataAndMetadataWithoutPayload()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var storage = CreateStorage();
+        var stored = await storage.StoreOriginalAsync(
+            Guid.NewGuid(), "missing-payload.pdf", "application/pdf", new MemoryStream([1, 2, 3]));
+
+        var payloadPath = Path.Combine(
+            _paths.OriginalsDirectory,
+            stored.EditionId.ToString("N"),
+            $"{stored.Id:N}.bin");
+        File.Delete(payloadPath);
+
+        var corruptedMetadataId = Guid.NewGuid();
+        Directory.CreateDirectory(_paths.MetadataDirectory);
+        var corruptedMetadataPath = Path.Combine(
+            _paths.MetadataDirectory, $"{corruptedMetadataId:N}.json");
+        await File.WriteAllTextAsync(corruptedMetadataPath, "{ invalid json");
+
+        var report = await new WindowsDocumentStorageReconciliation(_paths, database).InspectAsync();
+
+        Assert.IsTrue(report.Issues.Any(issue =>
+            issue.Kind == DocumentStorageIssueKind.MetadataWithoutPayload &&
+            issue.FileId == stored.Id));
+        Assert.IsTrue(report.Issues.Any(issue =>
+            issue.Kind == DocumentStorageIssueKind.CorruptedMetadata &&
+            issue.FileId == corruptedMetadataId));
+        Assert.IsTrue(File.Exists(corruptedMetadataPath));
+    }
+
+    [TestMethod]
+    public async Task Reconciliation_ReportsIntegrityMismatchForCatalogedPayload()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var editionId = Guid.NewGuid();
+        await SeedEditionAsync(database, editionId);
+        var storage = CreateStorage();
+        var stored = await storage.StoreOriginalAsync(
+            editionId, "cataloged.pdf", "application/pdf", new MemoryStream([10, 20, 30]));
+        await InsertCatalogedFileAsync(database, stored);
+
+        var payloadPath = Path.Combine(
+            _paths.OriginalsDirectory, editionId.ToString("N"), $"{stored.Id:N}.bin");
+        await File.WriteAllBytesAsync(payloadPath, [10, 20, 31]);
+
+        var report = await new WindowsDocumentStorageReconciliation(_paths, database).InspectAsync();
+
+        Assert.IsTrue(report.Issues.Any(issue =>
+            issue.Kind == DocumentStorageIssueKind.PayloadIntegrityMismatch &&
+            issue.FileId == stored.Id));
+        Assert.AreEqual(0, report.UncatalogedFiles.Count);
+    }
+
+    [TestMethod]
     public async Task Recovery_RegistersOnlyVerifiedOrphanForExistingEdition()
     {
         var database = new WindowsSqliteDatabase(_paths);
@@ -387,6 +471,29 @@ public sealed class WindowsFileStorageTests
 
         Assert.AreEqual(DocumentFileRecoveryStatus.RequiresReview, result.Status);
         Assert.AreEqual(fileId, result.FileId);
+    }
+
+    private static async Task InsertCatalogedFileAsync(
+        WindowsSqliteDatabase database,
+        StoredDocumentFile file)
+    {
+        await using var connection = await database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO stored_document_files
+                (id, edition_id, kind, file_name, media_type, length, sha256, stored_at_utc)
+            VALUES
+                ($id, $editionId, $kind, $fileName, $mediaType, $length, $sha256, $storedAtUtc);
+            """;
+        command.Parameters.AddWithValue("$id", file.Id.ToString("D"));
+        command.Parameters.AddWithValue("$editionId", file.EditionId.ToString("D"));
+        command.Parameters.AddWithValue("$kind", (int)file.Kind);
+        command.Parameters.AddWithValue("$fileName", file.FileName);
+        command.Parameters.AddWithValue("$mediaType", file.MediaType);
+        command.Parameters.AddWithValue("$length", file.Length);
+        command.Parameters.AddWithValue("$sha256", file.Sha256);
+        command.Parameters.AddWithValue("$storedAtUtc", file.StoredAtUtc.ToString("O"));
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task SeedEditionAsync(WindowsSqliteDatabase database, Guid editionId)
