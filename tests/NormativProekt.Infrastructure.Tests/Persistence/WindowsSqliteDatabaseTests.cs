@@ -104,10 +104,6 @@ public sealed class WindowsSqliteDatabaseTests
             {
                 "document_editions",
                 "document_sources",
-                "normative_documents",
-                "schema_migrations",
-                "document_editions",
-                "document_sources",
                 "document_text_extractions",
                 "normative_documents",
                 "schema_migrations",
@@ -118,7 +114,7 @@ public sealed class WindowsSqliteDatabaseTests
         await using var migrationCommand = connection.CreateCommand();
         migrationCommand.CommandText =
             "SELECT COUNT(*) FROM schema_migrations WHERE version IN (1, 2);";
-        Assert.AreEqual(1, Convert.ToInt32(
+        Assert.AreEqual(2, Convert.ToInt32(
             await migrationCommand.ExecuteScalarAsync()));
     }
 
