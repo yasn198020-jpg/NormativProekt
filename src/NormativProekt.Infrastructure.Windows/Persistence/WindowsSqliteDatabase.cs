@@ -76,6 +76,13 @@ public sealed class WindowsSqliteDatabase
             "Initial regulatory document catalog",
             InitialCatalogSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            2,
+            "PDF text extraction provenance",
+            PdfTextExtractionSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -127,6 +134,38 @@ public sealed class WindowsSqliteDatabase
 
         await transaction.CommitAsync(cancellationToken);
     }
+
+
+    private const string PdfTextExtractionSchema = """
+        CREATE TABLE document_text_extractions (
+            id TEXT NOT NULL PRIMARY KEY,
+            edition_id TEXT NOT NULL,
+            original_file_id TEXT NOT NULL,
+            derived_file_id TEXT NULL,
+            status INTEGER NOT NULL,
+            page_count INTEGER NOT NULL CHECK (page_count >= 0),
+            character_count INTEGER NOT NULL CHECK (character_count >= 0),
+            extractor TEXT NOT NULL,
+            diagnostic TEXT NULL,
+            extracted_at_utc TEXT NOT NULL,
+            original_sha256 TEXT NOT NULL CHECK (
+                length(original_sha256) = 64 AND original_sha256 NOT GLOB '*[^0-9a-f]*'),
+            FOREIGN KEY (edition_id) REFERENCES document_editions (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (original_file_id) REFERENCES stored_document_files (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (derived_file_id) REFERENCES stored_document_files (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            CHECK ((status = 1 AND derived_file_id IS NOT NULL AND character_count > 0) OR
+                   (status = 2 AND derived_file_id IS NULL AND character_count = 0))
+        );
+
+        CREATE INDEX ix_document_text_extractions_original_file_id
+            ON document_text_extractions (original_file_id);
+
+        CREATE INDEX ix_document_text_extractions_edition_id
+            ON document_text_extractions (edition_id);
+        """;
 
     private const string InitialCatalogSchema = """
         CREATE TABLE normative_documents (
