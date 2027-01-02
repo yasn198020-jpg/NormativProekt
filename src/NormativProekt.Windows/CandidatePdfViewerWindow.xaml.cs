@@ -101,9 +101,9 @@ internal sealed class InspectionNoteWindow : Window
         _note = new System.Windows.Controls.TextBox { AcceptsReturn = true, Height = 75, TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(_note);
         var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,12,0,0) };
-        var ok = new System.Windows.Controls.Button { Content = "Зафиксировать", Padding = new Thickness(12,5), IsDefault = true, Margin = new Thickness(0,0,8,0) };
+        var ok = new System.Windows.Controls.Button { Content = "Зафиксировать", Padding = new Thickness(12,5,12,5), IsDefault = true, Margin = new Thickness(0,0,8,0) };
         ok.Click += (_, _) => { DialogResult = true; };
-        var cancel = new System.Windows.Controls.Button { Content = "Отмена", Padding = new Thickness(12,5), IsCancel = true };
+        var cancel = new System.Windows.Controls.Button { Content = "Отмена", Padding = new Thickness(12,5,12,5), IsCancel = true };
         buttons.Children.Add(ok); buttons.Children.Add(cancel); panel.Children.Add(buttons); Content = panel;
     }
 }
