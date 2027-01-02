@@ -37,15 +37,15 @@
                                    FontSize="14"
                                    FontWeight="SemiBold" />
                     </Border>
-                    <TextBlock Text="Нормативные документы"
+                    <TextBlock Text="Нормативные документы · скоро"
                                Margin="12,22,0,0"
                                Foreground="#9EACC2"
                                FontSize="13" />
-                    <TextBlock Text="Проекты"
+                    <TextBlock Text="Проекты · скоро"
                                Margin="12,18,0,0"
                                Foreground="#9EACC2"
                                FontSize="13" />
-                    <TextBlock Text="Расчёты"
+                    <TextBlock Text="Расчёты · скоро"
                                Margin="12,18,0,0"
                                Foreground="#9EACC2"
                                FontSize="13" />
