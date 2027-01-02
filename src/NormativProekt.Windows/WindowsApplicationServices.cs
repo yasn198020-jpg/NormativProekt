@@ -17,6 +17,7 @@ public sealed class WindowsApplicationServices
         WindowsSqliteDatabase database,
         IFileStorage fileStorage,
         DocumentArchiveService documentArchive,
+        PdfTextExtractionArchiveService pdfTextExtractionArchive,
         IDocumentCatalogRepository documentCatalog,
         WindowsDocumentStorageReconciliation documentStorageReconciliation,
         DocumentFileRecoveryService documentFileRecovery,
@@ -28,6 +29,7 @@ public sealed class WindowsApplicationServices
         Database = database;
         FileStorage = fileStorage;
         DocumentArchive = documentArchive;
+        PdfTextExtractionArchive = pdfTextExtractionArchive;
         DocumentCatalog = documentCatalog;
         DocumentStorageReconciliation = documentStorageReconciliation;
         DocumentFileRecovery = documentFileRecovery;
@@ -43,6 +45,8 @@ public sealed class WindowsApplicationServices
     public IFileStorage FileStorage { get; }
 
     public DocumentArchiveService DocumentArchive { get; }
+
+    public PdfTextExtractionArchiveService PdfTextExtractionArchive { get; }
 
     public IDocumentCatalogRepository DocumentCatalog { get; }
 
@@ -66,6 +70,10 @@ public sealed class WindowsApplicationServices
         var fileStorage = new WindowsFileStorage(storagePaths);
         var acquisitionRepository = new SqliteDocumentAcquisitionRepository(database);
         var documentArchive = new DocumentArchiveService(fileStorage, acquisitionRepository);
+        var pdfTextExtractionArchive = new PdfTextExtractionArchiveService(
+            fileStorage,
+            new PdfPigTextExtractor(),
+            new SqlitePdfTextExtractionRepository(database));
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
         var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
         var documentFileRecovery = new DocumentFileRecoveryService(
@@ -88,6 +96,7 @@ public sealed class WindowsApplicationServices
             database,
             fileStorage,
             documentArchive,
+            pdfTextExtractionArchive,
             documentCatalog,
             documentStorageReconciliation,
             documentFileRecovery,
