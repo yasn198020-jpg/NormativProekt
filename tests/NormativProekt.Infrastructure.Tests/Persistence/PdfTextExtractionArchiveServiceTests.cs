@@ -174,6 +174,58 @@ public sealed class PdfTextExtractionArchiveServiceTests
     }
 
     [TestMethod]
+    public async Task RecoverPersistenceFailureAsync_WhenDerivedBytesChanged_RejectsRecovery()
+    {
+        var original = await StoreAndRegisterOriginalAsync(CreatePdf("Recovery integrity guard"));
+        await using (var connection = await _database.OpenConnectionAsync())
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "DELETE FROM stored_document_files WHERE id = $id;";
+            command.Parameters.AddWithValue("$id", original.Id.ToString("D"));
+            Assert.AreEqual(1, await command.ExecuteNonQueryAsync());
+        }
+
+        PdfTextExtractionArchivePersistenceException? failure = null;
+        try
+        {
+            await CreateService().ExtractAndStoreAsync(original.Id);
+            Assert.Fail("Expected catalog persistence to fail.");
+        }
+        catch (PdfTextExtractionArchivePersistenceException exception)
+        {
+            failure = exception;
+        }
+
+        Assert.IsNotNull(failure);
+        var derivedPath = Path.Combine(
+            _paths.DerivedDirectory,
+            failure!.DerivedFile.EditionId.ToString("N"),
+            $"{failure.DerivedFile.Id:N}.bin");
+        await File.WriteAllBytesAsync(derivedPath, Encoding.UTF8.GetBytes("tampered text"));
+
+        var rejected = false;
+        try
+        {
+            await CreateService().RecoverPersistenceFailureAsync(failure);
+        }
+        catch (InvalidDataException)
+        {
+            rejected = true;
+        }
+
+        Assert.IsTrue(rejected, "Recovery must reject a derived file whose bytes changed.");
+        await using var verifyConnection = await _database.OpenConnectionAsync();
+        await using var verifyCommand = verifyConnection.CreateCommand();
+        verifyCommand.CommandText = """
+            SELECT COUNT(*)
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId;
+            """;
+        verifyCommand.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        Assert.AreEqual(0L, (long)(await verifyCommand.ExecuteScalarAsync())!);
+    }
+
+    [TestMethod]
     public async Task ExtractAndStoreAsync_ReprocessingAppendsNewDerivedFilesAndHistory()
     {
         var original = await StoreAndRegisterOriginalAsync(CreatePdf("Repeated extraction"));
