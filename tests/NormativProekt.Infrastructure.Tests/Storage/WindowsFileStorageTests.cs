@@ -290,5 +290,123 @@ public sealed class WindowsFileStorageTests
             Path.Combine(editionDirectory, $"{fileId:N}.bin")));
     }
 
+
+    [TestMethod]
+    public async Task Recovery_RegistersOnlyVerifiedOrphanForExistingEdition()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var editionId = Guid.NewGuid();
+        await SeedEditionAsync(database, editionId);
+        var storage = CreateStorage();
+        var stored = await storage.StoreOriginalAsync(
+            editionId, "recoverable.pdf", "application/pdf", new MemoryStream([1, 3, 5, 7]));
+
+        var reconciliation = new WindowsDocumentStorageReconciliation(_paths, database);
+        var candidate = (await reconciliation.FindUncatalogedFilesAsync()).Single();
+        var recovery = new DocumentFileRecoveryService(
+            storage, new SqliteDocumentFileRecoveryRepository(database));
+
+        var result = await recovery.RecoverAsync(candidate);
+
+        Assert.AreEqual(DocumentFileRecoveryStatus.Recovered, result.Status);
+        Assert.AreEqual(stored.Id, result.FileId);
+        Assert.IsTrue(await storage.VerifyIntegrityAsync(stored.Id));
+
+        await using var connection = await database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM stored_document_files WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", stored.Id.ToString("D"));
+        Assert.AreEqual(1L, Convert.ToInt64(await command.ExecuteScalarAsync()));
+    }
+
+    [TestMethod]
+    public async Task Recovery_RejectsChangedBytesAndDoesNotRegisterFile()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var editionId = Guid.NewGuid();
+        await SeedEditionAsync(database, editionId);
+        var storage = CreateStorage();
+        var stored = await storage.StoreOriginalAsync(
+            editionId, "changed.pdf", "application/pdf", new MemoryStream([2, 4, 6]));
+
+        var candidate = (await new WindowsDocumentStorageReconciliation(_paths, database)
+            .FindUncatalogedFilesAsync()).Single();
+        var payloadPath = Path.Combine(
+            _paths.OriginalsDirectory, editionId.ToString("N"), $"{stored.Id:N}.bin");
+        await File.WriteAllBytesAsync(payloadPath, [2, 4, 9]);
+
+        var recovery = new DocumentFileRecoveryService(
+            storage, new SqliteDocumentFileRecoveryRepository(database));
+        var result = await recovery.RecoverAsync(candidate);
+
+        Assert.AreEqual(DocumentFileRecoveryStatus.RequiresReview, result.Status);
+        await using var connection = await database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM stored_document_files WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", stored.Id.ToString("D"));
+        Assert.AreEqual(0L, Convert.ToInt64(await command.ExecuteScalarAsync()));
+    }
+
+    [TestMethod]
+    public async Task Recovery_RefusesWhenEditionIsMissing()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var storage = CreateStorage();
+        var stored = await storage.StoreOriginalAsync(
+            Guid.NewGuid(), "orphan.pdf", "application/pdf", new MemoryStream([8, 6, 4]));
+        var candidate = (await new WindowsDocumentStorageReconciliation(_paths, database)
+            .FindUncatalogedFilesAsync()).Single();
+        var recovery = new DocumentFileRecoveryService(
+            storage, new SqliteDocumentFileRecoveryRepository(database));
+
+        var result = await recovery.RecoverAsync(candidate);
+
+        Assert.AreEqual(DocumentFileRecoveryStatus.EditionNotFound, result.Status);
+        Assert.AreEqual(stored.Id, result.FileId);
+    }
+
+    [TestMethod]
+    public async Task Recovery_RequiresManualReviewWhenMetadataIsMissing()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var editionId = Guid.NewGuid();
+        var fileId = Guid.NewGuid();
+        var directory = Path.Combine(_paths.OriginalsDirectory, editionId.ToString("N"));
+        Directory.CreateDirectory(directory);
+        await File.WriteAllBytesAsync(Path.Combine(directory, $"{fileId:N}.bin"), [4, 5, 6]);
+        var candidate = (await new WindowsDocumentStorageReconciliation(_paths, database)
+            .FindUncatalogedFilesAsync()).Single();
+        var recovery = new DocumentFileRecoveryService(
+            CreateStorage(), new SqliteDocumentFileRecoveryRepository(database));
+
+        var result = await recovery.RecoverAsync(candidate);
+
+        Assert.AreEqual(DocumentFileRecoveryStatus.RequiresReview, result.Status);
+        Assert.AreEqual(fileId, result.FileId);
+    }
+
+    private static async Task SeedEditionAsync(WindowsSqliteDatabase database, Guid editionId)
+    {
+        var documentId = Guid.NewGuid();
+        await using var connection = await database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO normative_documents
+                (id, designation, title, created_at_utc, updated_at_utc)
+            VALUES ($documentId, 'TEST-1', 'Тестовый документ', $now, $now);
+            INSERT INTO document_editions
+                (id, document_id, edition_label, created_at_utc)
+            VALUES ($editionId, $documentId, 'Тестовая редакция', $now);
+            """;
+        command.Parameters.AddWithValue("$documentId", documentId.ToString("D"));
+        command.Parameters.AddWithValue("$editionId", editionId.ToString("D"));
+        command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
+        await command.ExecuteNonQueryAsync();
+    }
+
     private WindowsFileStorage CreateStorage() => new(_paths);
 }
