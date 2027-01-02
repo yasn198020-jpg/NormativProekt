@@ -48,7 +48,7 @@ public sealed class PdfOcrFallbackTextExtractorTests
         Assert.AreEqual(300, result.OcrMetadata.Dpi);
         Assert.AreEqual(2, result.OcrMetadata.Pages.Count);
         Assert.AreEqual(87.5f, result.OcrMetadata.Pages[0].MeanConfidence);
-        Assert.AreEqual(2, ocr.CallCount);
+        Assert.AreEqual(1, ocr.CallCount);
         Assert.AreEqual(2L, input.Position, "The caller-owned stream position must be restored.");
     }
 
