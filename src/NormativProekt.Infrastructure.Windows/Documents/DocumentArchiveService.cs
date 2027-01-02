@@ -59,7 +59,7 @@ public sealed class DocumentArchiveService
         {
             await _repository.SaveAcquiredEditionAsync(document, edition, source, storedFile, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception)
         {
             throw new DocumentArchivePersistenceException(
                 storedFile,
