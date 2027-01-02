@@ -79,7 +79,9 @@ public sealed class WindowsDocumentStorageReconciliation
         var catalogedIds = await ReadCatalogedIdsAsync(cancellationToken);
         var issues = new List<DocumentStorageIssue>();
         var candidates = new List<UncatalogedDocumentFile>();
-        var metadataById = await ReadMetadataIndexAsync(issues, cancellationToken);
+        var unusableMetadataIds = new HashSet<Guid>();
+        var metadataById = await ReadMetadataIndexAsync(
+            issues, unusableMetadataIds, cancellationToken);
 
         InspectMetadataWithoutPayload(metadataById, issues, cancellationToken);
 
@@ -136,7 +138,7 @@ public sealed class WindowsDocumentStorageReconciliation
                 }
 
                 metadataById.TryGetValue(fileId, out var metadata);
-                if (metadata is null)
+                if (metadata is null || unusableMetadataIds.Contains(fileId))
                 {
                     issues.Add(new DocumentStorageIssue(
                         DocumentStorageIssueKind.PayloadWithoutMetadata,
@@ -240,6 +242,7 @@ public sealed class WindowsDocumentStorageReconciliation
 
     private async Task<Dictionary<Guid, StoredDocumentFile>> ReadMetadataIndexAsync(
         List<DocumentStorageIssue> issues,
+        HashSet<Guid> unusableMetadataIds,
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<Guid, StoredDocumentFile>();
@@ -289,6 +292,8 @@ public sealed class WindowsDocumentStorageReconciliation
                     path,
                     $"JSON метаданных повреждён: {exception.Message}",
                     hasFileNameId ? fileNameId : null));
+                if (hasFileNameId)
+                    unusableMetadataIds.Add(fileNameId);
                 continue;
             }
             catch (Exception exception) when (
@@ -299,6 +304,8 @@ public sealed class WindowsDocumentStorageReconciliation
                     path,
                     $"Не удалось прочитать метаданные: {exception.Message}",
                     hasFileNameId ? fileNameId : null));
+                if (hasFileNameId)
+                    unusableMetadataIds.Add(fileNameId);
                 continue;
             }
 
@@ -309,6 +316,8 @@ public sealed class WindowsDocumentStorageReconciliation
                     path,
                     "JSON-файл не содержит объекта метаданных.",
                     hasFileNameId ? fileNameId : null));
+                if (hasFileNameId)
+                    unusableMetadataIds.Add(fileNameId);
                 continue;
             }
 
@@ -320,6 +329,10 @@ public sealed class WindowsDocumentStorageReconciliation
                     "GUID в имени JSON-файла не совпадает с идентификатором внутри метаданных.",
                     metadata.Id,
                     metadata.EditionId));
+                unusableMetadataIds.Add(metadata.Id);
+                if (hasFileNameId)
+                    unusableMetadataIds.Add(fileNameId);
+                continue;
             }
 
             if (!Enum.IsDefined(metadata.Kind) || metadata.Id == Guid.Empty ||
@@ -331,8 +344,12 @@ public sealed class WindowsDocumentStorageReconciliation
                     "Метаданные содержат пустые идентификаторы или неизвестный тип файла.",
                     metadata.Id,
                     metadata.EditionId));
+                unusableMetadataIds.Add(metadata.Id);
                 continue;
             }
+
+            if (unusableMetadataIds.Contains(metadata.Id))
+                continue;
 
             if (!result.TryAdd(metadata.Id, metadata))
             {
@@ -342,6 +359,8 @@ public sealed class WindowsDocumentStorageReconciliation
                     "Несколько JSON-файлов содержат один и тот же идентификатор файла.",
                     metadata.Id,
                     metadata.EditionId));
+                result.Remove(metadata.Id);
+                unusableMetadataIds.Add(metadata.Id);
             }
         }
 
