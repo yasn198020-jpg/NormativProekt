@@ -157,7 +157,7 @@ public sealed class WindowsSqliteDatabase
             FOREIGN KEY (derived_file_id) REFERENCES stored_document_files (id)
                 ON UPDATE RESTRICT ON DELETE RESTRICT,
             CHECK ((status = 1 AND derived_file_id IS NOT NULL AND character_count > 0) OR
-                   (status = 2 AND derived_file_id IS NULL AND character_count = 0))
+                   (status IN (2, 3) AND derived_file_id IS NULL AND character_count = 0))
         );
 
         CREATE INDEX ix_document_text_extractions_original_file_id
