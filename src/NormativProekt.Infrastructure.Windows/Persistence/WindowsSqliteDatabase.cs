@@ -111,6 +111,13 @@ public sealed class WindowsSqliteDatabase
             "Document source provider identity",
             DocumentSourceProviderIdentitySchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            7,
+            "Document update content check history",
+            DocumentUpdateContentChecksSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -163,6 +170,36 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string DocumentUpdateContentChecksSchema = """
+        CREATE TABLE document_update_content_checks (
+            id TEXT NOT NULL PRIMARY KEY,
+            candidate_id TEXT NOT NULL,
+            checked_at_utc TEXT NOT NULL,
+            status INTEGER NOT NULL CHECK (status IN (1, 2, 3, 4, 5, 6, 7)),
+            candidate_length INTEGER NULL CHECK (candidate_length IS NULL OR candidate_length >= 0),
+            candidate_sha256 TEXT NULL CHECK (candidate_sha256 IS NULL OR
+                (length(candidate_sha256) = 64 AND candidate_sha256 NOT GLOB '*[^0-9a-f]*')),
+            baseline_edition_id TEXT NULL,
+            baseline_file_id TEXT NULL,
+            baseline_length INTEGER NULL CHECK (baseline_length IS NULL OR baseline_length >= 0),
+            baseline_sha256 TEXT NULL CHECK (baseline_sha256 IS NULL OR
+                (length(baseline_sha256) = 64 AND baseline_sha256 NOT GLOB '*[^0-9a-f]*')),
+            acquisition_uri TEXT NULL,
+            transport INTEGER NULL CHECK (transport IS NULL OR transport IN (1, 2)),
+            diagnostic TEXT NULL,
+            FOREIGN KEY (candidate_id) REFERENCES document_update_candidates(id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (baseline_edition_id) REFERENCES document_editions(id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (baseline_file_id) REFERENCES stored_document_files(id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            CHECK ((acquisition_uri IS NULL AND transport IS NULL) OR
+                   (acquisition_uri IS NOT NULL AND transport IS NOT NULL))
+        );
+        CREATE INDEX ix_document_update_content_checks_candidate
+            ON document_update_content_checks(candidate_id, checked_at_utc DESC);
+        """;
 
     private const string DocumentSourceProviderIdentitySchema = """
         ALTER TABLE document_sources ADD COLUMN source_code TEXT NULL;

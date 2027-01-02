@@ -1,0 +1,147 @@
+using System.Buffers;
+using System.Security.Cryptography;
+using NormativProekt.Core.Contracts;
+using NormativProekt.Core.Domain.Documents;
+
+namespace NormativProekt.Core.Services.Documents;
+
+/// <summary>
+/// Downloads a discovered publication and compares its exact bytes with an archived original
+/// only when the candidate has an unambiguous known-edition reference. It never archives,
+/// replaces, links or legally verifies a document.
+/// </summary>
+public sealed class DocumentUpdateContentCheckService
+{
+    private readonly IRegulatoryDocumentSource _source;
+    private readonly IDocumentCatalogRepository _catalog;
+    private readonly IFileStorage _files;
+    private readonly IDocumentUpdateContentCheckRepository _checks;
+
+    public DocumentUpdateContentCheckService(IRegulatoryDocumentSource source, IDocumentCatalogRepository catalog,
+        IFileStorage files, IDocumentUpdateContentCheckRepository checks)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(checks);
+        _source = source;
+        _catalog = catalog;
+        _files = files;
+        _checks = checks;
+    }
+
+    public async Task<DocumentUpdateContentCheck> CheckAsync(DocumentUpdateCandidate candidate,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        if (!string.Equals(candidate.Reference.SourceCode, _source.Info.Code, StringComparison.Ordinal))
+            throw new ArgumentException("The candidate belongs to a different source connector.", nameof(candidate));
+
+        var checkedAt = DateTimeOffset.UtcNow;
+        DocumentCatalogEntry? baselineEntry = null;
+        if (candidate.KnownEditionId is { } knownEditionId)
+            baselineEntry = await FindEditionAsync(knownEditionId, cancellationToken);
+
+        var baselineFile = baselineEntry?.OriginalFile;
+        DocumentUpdateContentCheckStatus? baselineStatus = null;
+        string? baselineDiagnostic = null;
+        if (candidate.KnownEditionId is not null)
+        {
+            if (baselineEntry is null || baselineFile is null)
+                baselineStatus = DocumentUpdateContentCheckStatus.BaselineUnavailable;
+            else
+            {
+                try
+                {
+                    if (!await _files.VerifyIntegrityAsync(baselineFile.Id, cancellationToken))
+                    {
+                        baselineStatus = DocumentUpdateContentCheckStatus.BaselineIntegrityFailed;
+                        baselineDiagnostic = "The archived original failed its stored length/SHA-256 integrity check; no equality conclusion was made.";
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                catch (Exception exception)
+                {
+                    baselineStatus = DocumentUpdateContentCheckStatus.BaselineIntegrityFailed;
+                    baselineDiagnostic = $"Archived original integrity check failed: {exception.GetType().Name}: {exception.Message}";
+                }
+            }
+        }
+
+        RegulatoryDocumentDownload download;
+        try
+        {
+            download = await _source.DownloadAsync(candidate.Reference, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception)
+        {
+            var failed = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
+                DocumentUpdateContentCheckStatus.DownloadFailed,
+                baselineEditionId: baselineEntry?.Edition.Id, baselineFileId: baselineFile?.Id,
+                baselineLength: baselineFile?.Length, baselineSha256: baselineFile?.Sha256,
+                diagnostic: $"{exception.GetType().Name}: {exception.Message}");
+            await _checks.AddAsync(failed, cancellationToken);
+            return failed;
+        }
+
+        await using (download.Content)
+        {
+            var (length, sha256) = await CalculateHashAsync(download.Content, cancellationToken);
+            if (download.ContentLength is not null && download.ContentLength.Value != length)
+            {
+                var invalid = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
+                    DocumentUpdateContentCheckStatus.InvalidDownload, length, sha256,
+                    baselineEntry?.Edition.Id, baselineFile?.Id, baselineFile?.Length, baselineFile?.Sha256,
+                    download.SourceUri, download.Transport,
+                    "Downloaded byte length does not match the provider-declared content length.");
+                await _checks.AddAsync(invalid, cancellationToken);
+                return invalid;
+            }
+
+            var status = baselineStatus ?? (baselineFile is null
+                ? DocumentUpdateContentCheckStatus.DownloadedWithoutBaseline
+                : length == baselineFile.Length && string.Equals(sha256, baselineFile.Sha256, StringComparison.Ordinal)
+                    ? DocumentUpdateContentCheckStatus.IdenticalToArchivedOriginal
+                    : DocumentUpdateContentCheckStatus.DifferentFromArchivedOriginal);
+            var result = new DocumentUpdateContentCheck(candidate.Id, checkedAt, status, length, sha256,
+                baselineEntry?.Edition.Id, baselineFile?.Id, baselineFile?.Length, baselineFile?.Sha256,
+                download.SourceUri, download.Transport, baselineDiagnostic ??
+                (status == DocumentUpdateContentCheckStatus.BaselineUnavailable
+                    ? "No unambiguous archived original is available; downloaded bytes were fingerprinted only."
+                    : null));
+            await _checks.AddAsync(result, cancellationToken);
+            return result;
+        }
+    }
+
+    private async Task<DocumentCatalogEntry?> FindEditionAsync(Guid editionId, CancellationToken cancellationToken)
+    {
+        const int pageSize = 200;
+        for (var offset = 0; ; offset = checked(offset + pageSize))
+        {
+            var page = await _catalog.SearchAsync(null, pageSize, offset, cancellationToken);
+            var match = page.FirstOrDefault(entry => entry.Edition.Id == editionId);
+            if (match is not null || page.Count < pageSize) return match;
+        }
+    }
+
+    private static async Task<(long Length, string Sha256)> CalculateHashAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = ArrayPool<byte>.Shared.Rent(81_920);
+        long length = 0;
+        try
+        {
+            while (true)
+            {
+                var read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+                if (read == 0) break;
+                hash.AppendData(buffer, 0, read);
+                length = checked(length + read);
+            }
+            return (length, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
+    }
+}

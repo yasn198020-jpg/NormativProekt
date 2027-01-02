@@ -20,6 +20,7 @@ public sealed class WindowsApplicationServices
         PdfTextExtractionArchiveService pdfTextExtractionArchive,
         IDocumentCatalogRepository documentCatalog,
         IDocumentUpdateCandidateRepository documentUpdateCandidates,
+        IDocumentUpdateContentCheckRepository documentUpdateContentChecks,
         WindowsDocumentStorageReconciliation documentStorageReconciliation,
         DocumentFileRecoveryService documentFileRecovery,
         WindowsApplicationLogger logger,
@@ -33,6 +34,7 @@ public sealed class WindowsApplicationServices
         PdfTextExtractionArchive = pdfTextExtractionArchive;
         DocumentCatalog = documentCatalog;
         DocumentUpdateCandidates = documentUpdateCandidates;
+        DocumentUpdateContentChecks = documentUpdateContentChecks;
         DocumentStorageReconciliation = documentStorageReconciliation;
         DocumentFileRecovery = documentFileRecovery;
         Logger = logger;
@@ -53,6 +55,8 @@ public sealed class WindowsApplicationServices
     public IDocumentCatalogRepository DocumentCatalog { get; }
 
     public IDocumentUpdateCandidateRepository DocumentUpdateCandidates { get; }
+
+    public IDocumentUpdateContentCheckRepository DocumentUpdateContentChecks { get; }
 
     public WindowsDocumentStorageReconciliation DocumentStorageReconciliation { get; }
 
@@ -82,6 +86,7 @@ public sealed class WindowsApplicationServices
             new SqlitePdfTextExtractionRepository(database));
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
         IDocumentUpdateCandidateRepository documentUpdateCandidates = new SqliteDocumentUpdateCandidateRepository(database);
+        IDocumentUpdateContentCheckRepository documentUpdateContentChecks = new SqliteDocumentUpdateContentCheckRepository(database);
         var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
         var documentFileRecovery = new DocumentFileRecoveryService(
             fileStorage, new SqliteDocumentFileRecoveryRepository(database));
@@ -106,6 +111,7 @@ public sealed class WindowsApplicationServices
             pdfTextExtractionArchive,
             documentCatalog,
             documentUpdateCandidates,
+            documentUpdateContentChecks,
             documentStorageReconciliation,
             documentFileRecovery,
             logger,
