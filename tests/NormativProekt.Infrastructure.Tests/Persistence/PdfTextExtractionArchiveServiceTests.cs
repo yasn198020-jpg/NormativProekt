@@ -214,6 +214,46 @@ public sealed class PdfTextExtractionArchiveServiceTests
     }
 
     [TestMethod]
+    public async Task ExtractAndStoreAsync_WhenOriginalIntegrityFails_DoesNotInvokeExtractorOrRecordAttempt()
+    {
+        var original = await StoreAndRegisterOriginalAsync(CreatePdf("Original integrity check"));
+        var originalPath = Path.Combine(
+            _paths.OriginalsDirectory,
+            original.EditionId.ToString("N"),
+            $"{original.Id:N}.bin");
+        await File.WriteAllBytesAsync(originalPath, Encoding.ASCII.GetBytes("tampered"));
+
+        var extractor = new UnexpectedPdfTextExtractor();
+        var service = new PdfTextExtractionArchiveService(
+            _storage,
+            extractor,
+            new SqlitePdfTextExtractionRepository(_database));
+
+        var rejected = false;
+        try
+        {
+            await service.ExtractAndStoreAsync(original.Id);
+        }
+        catch (InvalidDataException)
+        {
+            rejected = true;
+        }
+
+        Assert.IsTrue(rejected, "A modified original must be rejected before extraction.");
+        Assert.IsFalse(extractor.WasInvoked);
+
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*)
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId;
+            """;
+        command.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        Assert.AreEqual(0L, (long)(await command.ExecuteScalarAsync())!);
+    }
+
+    [TestMethod]
     public async Task ExtractAndStoreAsync_WhenExtractionIsCanceled_DoesNotRecordFailedAttempt()
     {
         var original = await StoreAndRegisterOriginalAsync(CreatePdf("Canceled extraction"));
@@ -291,6 +331,17 @@ public sealed class PdfTextExtractionArchiveServiceTests
         command.Parameters.AddWithValue("$editionId", _editionId.ToString("D"));
         command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync();
+    }
+
+    private sealed class UnexpectedPdfTextExtractor : IPdfTextExtractor
+    {
+        public bool WasInvoked { get; private set; }
+
+        public Task<PdfTextExtractionResult> ExtractAsync(Stream pdfContent, CancellationToken cancellationToken)
+        {
+            WasInvoked = true;
+            throw new InvalidOperationException("The extractor must not be invoked for a modified original.");
+        }
     }
 
     private sealed class CanceledPdfTextExtractor : IPdfTextExtractor
