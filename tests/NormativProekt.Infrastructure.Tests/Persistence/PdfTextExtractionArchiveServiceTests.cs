@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using NormativProekt.Core.Contracts;
+using NormativProekt.Core.Domain.Documents;
 using NormativProekt.Infrastructure.Windows.Documents;
 using NormativProekt.Infrastructure.Windows.Persistence;
 using NormativProekt.Infrastructure.Windows.Storage;
