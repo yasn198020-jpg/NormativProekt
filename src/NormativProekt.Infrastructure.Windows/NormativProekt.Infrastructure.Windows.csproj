@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="PdfPig" />
     <ProjectReference Include="..\NormativProekt.Core\NormativProekt.Core.csproj" />
   </ItemGroup>
 </Project>
