@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using NormativProekt.Core.Contracts;
@@ -58,11 +59,11 @@ public sealed class SqlitePdfTextExtractionRepository
                 INSERT INTO document_text_extractions
                     (id, edition_id, original_file_id, derived_file_id, status,
                      page_count, character_count, extractor, diagnostic,
-                     extracted_at_utc, original_sha256)
+                     extracted_at_utc, original_sha256, metadata_json)
                 VALUES
                     ($id, $editionId, $originalId, $derivedId, $status,
                      $pageCount, $characterCount, $extractor, $diagnostic,
-                     $extractedAt, $originalSha256);
+                     $extractedAt, $originalSha256, $metadataJson);
                 """;
             command.Parameters.AddWithValue("$id", Guid.NewGuid().ToString("D"));
             command.Parameters.AddWithValue("$editionId", originalFile.EditionId.ToString("D"));
@@ -75,6 +76,9 @@ public sealed class SqlitePdfTextExtractionRepository
             command.Parameters.AddWithValue("$diagnostic", (object?)result.Diagnostic ?? DBNull.Value);
             command.Parameters.AddWithValue("$extractedAt", extractedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
             command.Parameters.AddWithValue("$originalSha256", originalFile.Sha256);
+            command.Parameters.AddWithValue(
+                "$metadataJson",
+                (object?) (result.Metadata is null ? null : JsonSerializer.Serialize(result.Metadata)) ?? DBNull.Value);
             await command.ExecuteNonQueryAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
