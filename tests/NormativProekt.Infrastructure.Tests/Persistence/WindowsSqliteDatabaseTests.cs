@@ -173,8 +173,8 @@ public sealed class WindowsSqliteDatabaseTests
         await using (var editionCommand = connection.CreateCommand())
         {
             editionCommand.CommandText = """
-                INSERT INTO document_editions (id, document_id)
-                VALUES ($id, $documentId);
+                INSERT INTO document_editions (id, document_id, created_at_utc)
+                VALUES ($id, $documentId, $now);
                 """;
             editionCommand.Parameters.AddWithValue("$id", editionId);
             editionCommand.Parameters.AddWithValue("$documentId", documentId);
