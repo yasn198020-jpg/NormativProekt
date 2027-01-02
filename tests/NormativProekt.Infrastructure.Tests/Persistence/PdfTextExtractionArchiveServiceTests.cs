@@ -213,6 +213,41 @@ public sealed class PdfTextExtractionArchiveServiceTests
         Assert.IsFalse(string.IsNullOrWhiteSpace(reader.GetString(4)));
     }
 
+    [TestMethod]
+    public async Task ExtractAndStoreAsync_WhenExtractionIsCanceled_DoesNotRecordFailedAttempt()
+    {
+        var original = await StoreAndRegisterOriginalAsync(CreatePdf("Canceled extraction"));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var service = new PdfTextExtractionArchiveService(
+            _storage,
+            new CanceledPdfTextExtractor(),
+            new SqlitePdfTextExtractionRepository(_database));
+
+        var canceled = false;
+        try
+        {
+            await service.ExtractAndStoreAsync(original.Id, cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            canceled = true;
+        }
+
+        Assert.IsTrue(canceled, "Cancellation must be propagated to the caller.");
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(original.Id));
+
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*)
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId;
+            """;
+        command.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        Assert.AreEqual(0L, (long)(await command.ExecuteScalarAsync())!);
+    }
+
     private PdfTextExtractionArchiveService CreateService() =>
         new(_storage, new PdfPigTextExtractor(), new SqlitePdfTextExtractionRepository(_database));
 
@@ -256,6 +291,15 @@ public sealed class PdfTextExtractionArchiveServiceTests
         command.Parameters.AddWithValue("$editionId", _editionId.ToString("D"));
         command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync();
+    }
+
+    private sealed class CanceledPdfTextExtractor : IPdfTextExtractor
+    {
+        public Task<PdfTextExtractionResult> ExtractAsync(Stream pdfContent, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("The test expects a canceled token.");
+        }
     }
 
     private static byte[] CreatePdf(params string[] pageTexts)
