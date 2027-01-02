@@ -16,9 +16,12 @@ public sealed class DocumentUpdateContentCheckService
     private readonly IDocumentCatalogRepository _catalog;
     private readonly IFileStorage _files;
     private readonly IDocumentUpdateContentCheckRepository _checks;
+    private readonly IDocumentCandidateArtifactRepository? _artifacts;
+    private readonly ICandidatePdfStorage? _candidateStorage;
 
     public DocumentUpdateContentCheckService(IRegulatoryDocumentSource source, IDocumentCatalogRepository catalog,
-        IFileStorage files, IDocumentUpdateContentCheckRepository checks)
+        IFileStorage files, IDocumentUpdateContentCheckRepository checks,
+        IDocumentCandidateArtifactRepository? artifacts = null, ICandidatePdfStorage? candidateStorage = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -28,6 +31,10 @@ public sealed class DocumentUpdateContentCheckService
         _catalog = catalog;
         _files = files;
         _checks = checks;
+        if ((artifacts is null) != (candidateStorage is null))
+            throw new ArgumentException("Candidate artifact repository and storage must be configured together.");
+        _artifacts = artifacts;
+        _candidateStorage = candidateStorage;
     }
 
     public async Task<DocumentUpdateContentCheck> CheckAsync(DocumentUpdateCandidate candidate,
@@ -87,10 +94,32 @@ public sealed class DocumentUpdateContentCheckService
 
         long length;
         string sha256;
+        Guid? artifactId = null;
         try
         {
-            await using (download.Content)
-                (length, sha256) = await CalculateHashAsync(download.Content, cancellationToken);
+            if (_artifacts is not null && _candidateStorage is not null)
+            {
+                var newArtifactId = Guid.NewGuid();
+                await using (download.Content)
+                {
+                    await _candidateStorage.StoreAsync(candidate.Id, newArtifactId, download.Content, cancellationToken);
+                }
+                await using var saved = await _candidateStorage.OpenReadAsync(candidate.Id, newArtifactId, cancellationToken);
+                (length, sha256) = await CalculateHashAsync(saved, cancellationToken);
+                if (download.ContentLength is not null && download.ContentLength.Value != length)
+                    throw new InvalidDataException("Downloaded byte length does not match the provider-declared content length.");
+                if (download.SourceUri is null || download.Transport is null)
+                    throw new InvalidDataException("The source connector did not provide acquisition URI and transport provenance.");
+                var artifact = new DocumentCandidateArtifact(candidate.Id, checkedAt, download.FileName,
+                    download.MediaType, length, sha256, download.SourceUri, download.Transport, newArtifactId);
+                await _artifacts.AddAsync(artifact, cancellationToken);
+                artifactId = newArtifactId;
+            }
+            else
+            {
+                await using (download.Content)
+                    (length, sha256) = await CalculateHashAsync(download.Content, cancellationToken);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
