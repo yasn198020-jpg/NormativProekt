@@ -240,12 +240,12 @@ public sealed class PravoPublicationDocumentSource : IRegulatoryDocumentSource
                 !string.IsNullOrEmpty(finalUri.UserInfo) ||
                 (finalUri.Scheme != Uri.UriSchemeHttps && finalUri.Scheme != Uri.UriSchemeHttp))
             {
-                throw new InvalidDataException("The portal redirected the request outside its approved origin.");
+                throw new InvalidOperationException("The portal redirected the request outside its approved origin.");
             }
 
             if (originalUri.Scheme == Uri.UriSchemeHttps && finalUri.Scheme != Uri.UriSchemeHttps)
             {
-                throw new InvalidDataException("The portal attempted an automatic HTTPS-to-HTTP downgrade.");
+                throw new InvalidOperationException("The portal attempted an automatic HTTPS-to-HTTP downgrade.");
             }
 
             return response;
