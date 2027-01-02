@@ -21,12 +21,12 @@ public sealed class PdfDocumentMetadataExtractionTests
         var metadata = metadataProperty.GetValue(result);
         Assert.IsNotNull(metadata, "The PDF information dictionary must be extracted.");
 
-        AssertMetadata(metadata!, "Title", "Нормативный документ");
-        AssertMetadata(metadata!, "Author", "Тестовый автор");
-        AssertMetadata(metadata!, "Subject", "Предмет документа");
-        AssertMetadata(metadata!, "Keywords", "нормативы; парковки");
-        AssertMetadata(metadata!, "Creator", "Тестовый редактор");
-        AssertMetadata(metadata!, "Producer", "Тестовый генератор");
+        AssertMetadata(metadata!, "Title", "Normative document");
+        AssertMetadata(metadata!, "Author", "Test author");
+        AssertMetadata(metadata!, "Subject", "Document subject");
+        AssertMetadata(metadata!, "Keywords", "standards; parking");
+        AssertMetadata(metadata!, "Creator", "Test creator");
+        AssertMetadata(metadata!, "Producer", "Test producer");
         AssertMetadata(metadata!, "CreationDate", "D:20250102030405Z");
         AssertMetadata(metadata!, "ModifiedDate", "D:20250103040506Z");
         AssertMetadata(metadata!, "IsEncrypted", false);
@@ -51,7 +51,7 @@ public sealed class PdfDocumentMetadataExtractionTests
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
             $"<< /Length {Encoding.ASCII.GetByteCount(commands)} >>\nstream\n{commands}\nendstream",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-            "<< /Title (Нормативный документ) /Author (Тестовый автор) /Subject (Предмет документа) /Keywords (нормативы; парковки) /Creator (Тестовый редактор) /Producer (Тестовый генератор) /CreationDate (D:20250102030405Z) /ModDate (D:20250103040506Z) >>"
+            "<< /Title (Normative document) /Author (Test author) /Subject (Document subject) /Keywords (standards; parking) /Creator (Test creator) /Producer (Test producer) /CreationDate (D:20250102030405Z) /ModDate (D:20250103040506Z) >>"
         };
 
         using var output = new MemoryStream();
