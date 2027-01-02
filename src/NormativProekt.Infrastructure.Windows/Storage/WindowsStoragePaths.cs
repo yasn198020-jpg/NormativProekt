@@ -31,6 +31,7 @@ public sealed class WindowsStoragePaths
         DocumentsDirectory = Path.Combine(RootDirectory, "Documents");
         OriginalsDirectory = Path.Combine(DocumentsDirectory, "Originals");
         DerivedDirectory = Path.Combine(DocumentsDirectory, "Derived");
+        CandidatesDirectory = Path.Combine(DocumentsDirectory, "Candidates");
         MetadataDirectory = Path.Combine(DocumentsDirectory, "Metadata");
         LogsDirectory = Path.Combine(RootDirectory, "Logs");
         TempDirectory = Path.Combine(RootDirectory, "Temp");
@@ -50,6 +51,8 @@ public sealed class WindowsStoragePaths
 
     public string DerivedDirectory { get; }
 
+    public string CandidatesDirectory { get; }
+
     /// <summary>
     /// Stores the file-storage metadata index. The normative application metadata
     /// remains the responsibility of the database infrastructure.
@@ -61,6 +64,12 @@ public sealed class WindowsStoragePaths
     public string TempDirectory { get; }
 
     public string SettingsDirectory { get; }
+
+    internal string GetCandidateDirectory(Guid candidateId) =>
+        Path.Combine(CandidatesDirectory, candidateId.ToString("N"));
+
+    internal string GetCandidateArtifactPath(Guid candidateId, Guid artifactId) =>
+        Path.Combine(GetCandidateDirectory(candidateId), artifactId.ToString("N") + ".pdf");
 
     internal void EnsureFileStorageDirectories()
     {
