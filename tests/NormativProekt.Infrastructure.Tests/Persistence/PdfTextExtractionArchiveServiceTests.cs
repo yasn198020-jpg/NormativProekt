@@ -1,0 +1,194 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using NormativProekt.Core.Contracts;
+using NormativProekt.Infrastructure.Windows.Documents;
+using NormativProekt.Infrastructure.Windows.Persistence;
+using NormativProekt.Infrastructure.Windows.Storage;
+
+namespace NormativProekt.Infrastructure.Tests.Persistence;
+
+[TestClass]
+public sealed class PdfTextExtractionArchiveServiceTests
+{
+    private string _rootDirectory = null!;
+    private WindowsStoragePaths _paths = null!;
+    private WindowsSqliteDatabase _database = null!;
+    private WindowsFileStorage _storage = null!;
+    private Guid _editionId;
+
+    [TestInitialize]
+    public async Task Initialize()
+    {
+        _rootDirectory = Path.Combine(Path.GetTempPath(), "NormativProekt.Infrastructure.Tests", Guid.NewGuid().ToString("N"));
+        _paths = new WindowsStoragePaths(_rootDirectory);
+        _database = new WindowsSqliteDatabase(_paths);
+        await _database.InitializeAsync();
+        _storage = new WindowsFileStorage(_paths);
+        _editionId = Guid.NewGuid();
+        await SeedEditionAsync();
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        if (Directory.Exists(_rootDirectory))
+            Directory.Delete(_rootDirectory, recursive: true);
+    }
+
+    [TestMethod]
+    public async Task ExtractAndStoreAsync_PersistsDerivedTextAndLinksExactOriginal()
+    {
+        var originalBytes = CreatePdf("Parking requirements", "Minimum number of spaces");
+        var original = await StoreAndRegisterOriginalAsync(originalBytes);
+        var service = CreateService();
+
+        var result = await service.ExtractAndStoreAsync(original.Id);
+
+        Assert.AreEqual(original, result.OriginalFile);
+        Assert.AreEqual(PdfTextExtractionStatus.Succeeded, result.Extraction.Status);
+        Assert.IsNotNull(result.DerivedFile);
+        Assert.AreEqual(StoredDocumentFileKind.Derived, result.DerivedFile.Kind);
+        Assert.AreEqual(_editionId, result.DerivedFile.EditionId);
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(result.DerivedFile.Id));
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(original.Id));
+
+        await using var textStream = await _storage.OpenReadAsync(result.DerivedFile.Id);
+        using var reader = new StreamReader(textStream, Encoding.UTF8);
+        var storedText = await reader.ReadToEndAsync();
+        Assert.AreEqual(result.Extraction.Text, storedText);
+
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT x.edition_id, x.original_file_id, x.derived_file_id, x.status,
+                   x.page_count, x.character_count, x.extractor, x.original_sha256,
+                   f.kind, f.media_type
+            FROM document_text_extractions x
+            JOIN stored_document_files f ON f.id = x.derived_file_id
+            WHERE x.original_file_id = $originalId;
+            """;
+        command.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        await using var dbReader = await command.ExecuteReaderAsync();
+        Assert.IsTrue(await dbReader.ReadAsync());
+        Assert.AreEqual(_editionId.ToString("D"), dbReader.GetString(0));
+        Assert.AreEqual(original.Id.ToString("D"), dbReader.GetString(1));
+        Assert.AreEqual(result.DerivedFile.Id.ToString("D"), dbReader.GetString(2));
+        Assert.AreEqual(1, dbReader.GetInt32(3));
+        Assert.AreEqual(2, dbReader.GetInt32(4));
+        Assert.AreEqual(result.Extraction.CharacterCount, dbReader.GetInt32(5));
+        Assert.AreEqual(result.Extraction.Extractor, dbReader.GetString(6));
+        Assert.AreEqual(original.Sha256, dbReader.GetString(7));
+        Assert.AreEqual((int)StoredDocumentFileKind.Derived, dbReader.GetInt32(8));
+        Assert.AreEqual("text/plain; charset=utf-8", dbReader.GetString(9));
+    }
+
+    [TestMethod]
+    public async Task ExtractAndStoreAsync_RecordsNoTextLayerWithoutCreatingDerivedFile()
+    {
+        var original = await StoreAndRegisterOriginalAsync(CreatePdf(string.Empty));
+        var result = await CreateService().ExtractAndStoreAsync(original.Id);
+
+        Assert.AreEqual(PdfTextExtractionStatus.NoTextLayer, result.Extraction.Status);
+        Assert.IsNull(result.DerivedFile);
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(original.Id));
+
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT status, derived_file_id, page_count, character_count, original_sha256
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId;
+            """;
+        command.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.IsTrue(await reader.ReadAsync());
+        Assert.AreEqual(2, reader.GetInt32(0));
+        Assert.IsTrue(reader.IsDBNull(1));
+        Assert.AreEqual(1, reader.GetInt32(2));
+        Assert.AreEqual(0, reader.GetInt32(3));
+        Assert.AreEqual(original.Sha256, reader.GetString(4));
+    }
+
+    private PdfTextExtractionArchiveService CreateService() =>
+        new(_storage, new PdfPigTextExtractor(), new SqlitePdfTextExtractionRepository(_database));
+
+    private async Task<StoredDocumentFile> StoreAndRegisterOriginalAsync(byte[] bytes)
+    {
+        var stored = await _storage.StoreOriginalAsync(
+            _editionId, "source.pdf", "application/pdf", new MemoryStream(bytes));
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO stored_document_files
+                (id, edition_id, kind, file_name, media_type, length, sha256, stored_at_utc)
+            VALUES
+                ($id, $editionId, $kind, $fileName, $mediaType, $length, $sha256, $storedAt);
+            """;
+        command.Parameters.AddWithValue("$id", stored.Id.ToString("D"));
+        command.Parameters.AddWithValue("$editionId", stored.EditionId.ToString("D"));
+        command.Parameters.AddWithValue("$kind", (int)stored.Kind);
+        command.Parameters.AddWithValue("$fileName", stored.FileName);
+        command.Parameters.AddWithValue("$mediaType", stored.MediaType);
+        command.Parameters.AddWithValue("$length", stored.Length);
+        command.Parameters.AddWithValue("$sha256", stored.Sha256);
+        command.Parameters.AddWithValue("$storedAt", stored.StoredAtUtc.ToString("O", CultureInfo.InvariantCulture));
+        await command.ExecuteNonQueryAsync();
+        return stored;
+    }
+
+    private async Task SeedEditionAsync()
+    {
+        var documentId = Guid.NewGuid();
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO normative_documents
+                (id, designation, title, created_at_utc, updated_at_utc)
+            VALUES ($documentId, 'СП TEST', 'Тестовый документ', $now, $now);
+            INSERT INTO document_editions (id, document_id, edition_label, created_at_utc)
+            VALUES ($editionId, $documentId, 'Тестовая редакция', $now);
+            """;
+        command.Parameters.AddWithValue("$documentId", documentId.ToString("D"));
+        command.Parameters.AddWithValue("$editionId", _editionId.ToString("D"));
+        command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static byte[] CreatePdf(params string[] pageTexts)
+    {
+        var objects = new List<(int Id, string Body)> { (1, "<< /Type /Catalog /Pages 2 0 R >>") };
+        var pageIds = Enumerable.Range(0, pageTexts.Length).Select(i => 3 + i).ToArray();
+        var contentIds = Enumerable.Range(0, pageTexts.Length).Select(i => 3 + pageTexts.Length + i).ToArray();
+        var fontId = 3 + (2 * pageTexts.Length);
+        objects.Add((2, $"<< /Type /Pages /Kids [{string.Join(" ", pageIds.Select(id => $"{id} 0 R"))}] /Count {pageTexts.Length} >>"));
+        for (var i = 0; i < pageTexts.Length; i++)
+        {
+            objects.Add((pageIds[i], $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 {fontId} 0 R >> >> /Contents {contentIds[i]} 0 R >>"));
+            var escaped = pageTexts[i].Replace("\\", "\\\\", StringComparison.Ordinal).Replace("(", "\\(", StringComparison.Ordinal).Replace(")", "\\)", StringComparison.Ordinal);
+            var commands = string.IsNullOrEmpty(escaped) ? string.Empty : $"BT /F1 12 Tf 72 720 Td ({escaped}) Tj ET";
+            objects.Add((contentIds[i], $"<< /Length {Encoding.ASCII.GetByteCount(commands)} >>\nstream\n{commands}\nendstream"));
+        }
+        objects.Add((fontId, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
+        using var output = new MemoryStream();
+        WriteAscii(output, "%PDF-1.4\n");
+        var offsets = new long[fontId + 1];
+        foreach (var item in objects.OrderBy(item => item.Id))
+        {
+            offsets[item.Id] = output.Position;
+            WriteAscii(output, $"{item.Id.ToString(CultureInfo.InvariantCulture)} 0 obj\n{item.Body}\nendobj\n");
+        }
+        var xrefOffset = output.Position;
+        WriteAscii(output, $"xref\n0 {fontId + 1}\n0000000000 65535 f \n");
+        for (var id = 1; id <= fontId; id++)
+            WriteAscii(output, $"{offsets[id].ToString("D10", CultureInfo.InvariantCulture)} 00000 n \n");
+        WriteAscii(output, $"trailer\n<< /Size {fontId + 1} /Root 1 0 R >>\nstartxref\n{xrefOffset.ToString(CultureInfo.InvariantCulture)}\n%%EOF");
+        return output.ToArray();
+    }
+
+    private static void WriteAscii(Stream stream, string value)
+    {
+        var bytes = Encoding.ASCII.GetBytes(value);
+        stream.Write(bytes, 0, bytes.Length);
+    }
+}
