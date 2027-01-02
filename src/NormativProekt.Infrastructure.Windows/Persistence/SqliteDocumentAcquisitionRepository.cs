@@ -123,10 +123,10 @@ public sealed class SqliteDocumentAcquisitionRepository : IDocumentAcquisitionRe
         command.CommandText = """
             INSERT INTO document_sources
                 (id, edition_id, locator, source_type, retrieved_at_utc,
-                 content_sha256, verification_status, acquisition_uri, transport)
+                 content_sha256, verification_status, acquisition_uri, transport, source_code)
             VALUES
                 ($id, $editionId, $locator, $sourceType, $retrievedAt,
-                 $sha256, $verification, $uri, $transport);
+                 $sha256, $verification, $uri, $transport, $sourceCode);
             """;
         command.Parameters.AddWithValue("$id", source.Id.ToString("D"));
         command.Parameters.AddWithValue("$editionId", source.EditionId.ToString("D"));
@@ -137,6 +137,7 @@ public sealed class SqliteDocumentAcquisitionRepository : IDocumentAcquisitionRe
         command.Parameters.AddWithValue("$verification", (int)source.VerificationStatus);
         command.Parameters.AddWithValue("$uri", (object?)source.AcquisitionUri?.AbsoluteUri ?? DBNull.Value);
         command.Parameters.AddWithValue("$transport", source.Transport is null ? DBNull.Value : (object)(int)source.Transport.Value);
+        command.Parameters.AddWithValue("$sourceCode", (object?)source.SourceCode ?? DBNull.Value);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

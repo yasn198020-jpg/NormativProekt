@@ -24,6 +24,51 @@ public sealed class DocumentUpdateCandidateClassifierTests
     }
 
     [TestMethod]
+    public void Classify_ExactProviderReferenceIsKnownPublication()
+    {
+        var existing = CreateEntry("СП 42.13330.2016", "Градостроительство", "provider-a", "same-item");
+        var hit = new RegulatoryDocumentSearchHit(
+            new RegulatoryDocumentReference("PROVIDER-A", "same-item"),
+            "Обновлённое описание публикации",
+            "СП 42.13330.2016");
+
+        var candidate = DocumentUpdateCandidateClassifier.Classify(
+            hit, [existing], DateTimeOffset.UtcNow);
+
+        Assert.AreEqual(DocumentUpdateCandidateKind.KnownPublication, candidate.Kind);
+        Assert.AreEqual(existing.Edition.Id, candidate.KnownEditionId);
+        Assert.IsNull(candidate.SuggestedDocumentId);
+    }
+
+    [TestMethod]
+    public void Classify_SameLocatorFromDifferentProviderIsNotKnownPublication()
+    {
+        var existing = CreateEntry("СП 42.13330.2016", "Градостроительство", "provider-a", "same-item");
+        var hit = CreateHit("same-item", "СП 42.13330.2016", "Публикация другого источника");
+
+        var candidate = DocumentUpdateCandidateClassifier.Classify(
+            hit, [existing], DateTimeOffset.UtcNow);
+
+        Assert.AreEqual(DocumentUpdateCandidateKind.PossibleNewEdition, candidate.Kind);
+        Assert.IsNull(candidate.KnownEditionId);
+    }
+
+    [TestMethod]
+    public void Classify_ExactProviderReferenceInMultipleEditionsIsAmbiguous()
+    {
+        var first = CreateEntry("СП 42.13330.2016", "Градостроительство", "provider-a", "same-item");
+        var second = CreateEntry("СП 42.13330.2016", "Градостроительство", "provider-a", "same-item");
+        var hit = new RegulatoryDocumentSearchHit(
+            new RegulatoryDocumentReference("provider-a", "same-item"), "Публикация");
+
+        var candidate = DocumentUpdateCandidateClassifier.Classify(
+            hit, [first, second], DateTimeOffset.UtcNow);
+
+        Assert.AreEqual(DocumentUpdateCandidateKind.AmbiguousMatch, candidate.Kind);
+        Assert.IsNull(candidate.KnownEditionId);
+    }
+
+    [TestMethod]
     public void Classify_ExactTitleWithoutDesignationDoesNotCreateIdentityMatch()
     {
         var existing = CreateEntry("СП 42.13330.2016", "Градостроительство");
@@ -89,15 +134,17 @@ public sealed class DocumentUpdateCandidateClassifierTests
         string title) =>
         new(new RegulatoryDocumentReference("test-source", locator), title, designation);
 
-    private static DocumentCatalogEntry CreateEntry(string designation, string title)
+    private static DocumentCatalogEntry CreateEntry(
+        string designation, string title, string? sourceCode = null, string locator = "existing-locator")
     {
         var document = new NormativeDocument(designation, title);
         var edition = new DocumentEdition(document.Id, "Исходная редакция");
         var source = new DocumentSource(
             edition.Id,
-            "existing-locator",
+            locator,
             DocumentSourceType.Official,
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow,
+            sourceCode: sourceCode);
 
         return new DocumentCatalogEntry(document, edition, [source], originalFile: null);
     }

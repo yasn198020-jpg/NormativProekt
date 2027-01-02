@@ -16,7 +16,8 @@ public sealed class DocumentSource
         SourceVerificationStatus verificationStatus = SourceVerificationStatus.PendingReview,
         Guid? id = null,
         Uri? acquisitionUri = null,
-        DocumentAcquisitionTransport? transport = null)
+        DocumentAcquisitionTransport? transport = null,
+        string? sourceCode = null)
     {
         if (editionId == Guid.Empty)
         {
@@ -24,6 +25,8 @@ public sealed class DocumentSource
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(locator);
+        if (sourceCode is not null && string.IsNullOrWhiteSpace(sourceCode))
+            throw new ArgumentException("Source code cannot be empty or whitespace.", nameof(sourceCode));
 
         if (retrievedAt == default)
         {
@@ -83,6 +86,7 @@ public sealed class DocumentSource
 
         EditionId = editionId;
         Locator = locator.Trim();
+        SourceCode = sourceCode?.Trim();
         SourceType = sourceType;
         RetrievedAtUtc = retrievedAt.ToUniversalTime();
         VerificationStatus = verificationStatus;
@@ -95,6 +99,9 @@ public sealed class DocumentSource
     public Guid EditionId { get; }
 
     public string Locator { get; }
+
+    /// <summary>Stable technical connector code. Null for legacy provenance created before provider identity was stored.</summary>
+    public string? SourceCode { get; }
 
     public DocumentSourceType SourceType { get; }
 

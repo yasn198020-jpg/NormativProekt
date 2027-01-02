@@ -22,6 +22,25 @@ public sealed class DocumentSourceTests
     }
 
     [TestMethod]
+    public void Constructor_PreservesProviderCode()
+    {
+        var source = new DocumentSource(
+            Guid.NewGuid(), "provider-locator", DocumentSourceType.Official,
+            DateTimeOffset.UtcNow, sourceCode: " provider-code ");
+
+        Assert.AreEqual("provider-code", source.SourceCode);
+    }
+
+    [TestMethod]
+    public void Constructor_RejectsBlankProviderCode()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            new DocumentSource(
+                Guid.NewGuid(), "provider-locator", DocumentSourceType.Official,
+                DateTimeOffset.UtcNow, sourceCode: " "));
+    }
+
+    [TestMethod]
     public void Constructor_NormalizesSha256ToLowercase()
     {
         var hash = new string('A', 64);

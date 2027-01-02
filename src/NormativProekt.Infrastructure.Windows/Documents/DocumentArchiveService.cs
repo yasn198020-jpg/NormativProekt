@@ -53,7 +53,8 @@ public sealed class DocumentArchiveService
         var source = new DocumentSource(
             edition.Id, reference.Locator, sourceInfo.SourceType, retrievedAtUtc,
             storedFile.Sha256, SourceVerificationStatus.PendingReview,
-            acquisitionUri: download.SourceUri, transport: download.Transport);
+            acquisitionUri: download.SourceUri, transport: download.Transport,
+            sourceCode: reference.SourceCode);
 
         try
         {

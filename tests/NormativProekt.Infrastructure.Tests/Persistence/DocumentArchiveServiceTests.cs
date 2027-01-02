@@ -57,7 +57,7 @@ public sealed class DocumentArchiveServiceTests
             command.CommandText = """
                 SELECT d.designation, e.edition_label, s.locator, s.source_type,
                        s.verification_status, s.acquisition_uri, s.transport,
-                       s.content_sha256, f.file_name, f.media_type, f.length, f.sha256
+                       s.content_sha256, s.source_code, f.file_name, f.media_type, f.length, f.sha256
                 FROM normative_documents d
                 JOIN document_editions e ON e.document_id = d.id
                 JOIN document_sources s ON s.edition_id = e.id
@@ -76,10 +76,11 @@ public sealed class DocumentArchiveServiceTests
             Assert.AreEqual(download.SourceUri!.AbsoluteUri, reader.GetString(5));
             Assert.AreEqual((int)DocumentAcquisitionTransport.Http, reader.GetInt32(6));
             Assert.AreEqual(stored.Sha256, reader.GetString(7));
-            Assert.AreEqual(stored.FileName, reader.GetString(8));
-            Assert.AreEqual(stored.MediaType, reader.GetString(9));
-            Assert.AreEqual(stored.Length, reader.GetInt64(10));
-            Assert.AreEqual(stored.Sha256, reader.GetString(11));
+            Assert.AreEqual(reference.SourceCode, reader.GetString(8));
+            Assert.AreEqual(stored.FileName, reader.GetString(9));
+            Assert.AreEqual(stored.MediaType, reader.GetString(10));
+            Assert.AreEqual(stored.Length, reader.GetInt64(11));
+            Assert.AreEqual(stored.Sha256, reader.GetString(12));
         }
 
         Assert.AreEqual(stored, await new WindowsFileStorage(_paths).GetMetadataAsync(stored.Id));
@@ -175,6 +176,7 @@ public sealed class DocumentArchiveServiceTests
         Assert.AreEqual(edition.EditionLabel, result.Edition.EditionLabel);
         Assert.AreEqual(1, result.Sources.Count);
         Assert.AreEqual(reference.Locator, result.Sources[0].Locator);
+        Assert.AreEqual(reference.SourceCode, result.Sources[0].SourceCode);
         Assert.AreEqual(SourceVerificationStatus.PendingReview, result.Sources[0].VerificationStatus);
         Assert.AreEqual(DocumentAcquisitionTransport.Https, result.Sources[0].Transport);
         Assert.IsNotNull(result.OriginalFile);

@@ -52,7 +52,7 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
                 d.id, d.designation, d.title,
                 e.id, e.edition_label, e.adopted_on, e.published_on, e.effective_from, e.ceased_on,
                 s.id, s.locator, s.source_type, s.retrieved_at_utc, s.content_sha256,
-                s.verification_status, s.acquisition_uri, s.transport,
+                s.verification_status, s.acquisition_uri, s.transport, s.source_code,
                 f.id, f.kind, f.file_name, f.media_type, f.length, f.sha256, f.stored_at_utc
             FROM page p
             INNER JOIN document_editions e ON e.id = p.id
@@ -106,20 +106,21 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
                     (SourceVerificationStatus)reader.GetInt32(14),
                     Guid.Parse(reader.GetString(9)),
                     ReadNullableUri(reader, 15),
-                    reader.IsDBNull(16) ? null : (DocumentAcquisitionTransport)reader.GetInt32(16)));
+                    reader.IsDBNull(16) ? null : (DocumentAcquisitionTransport)reader.GetInt32(16),
+                    ReadNullableString(reader, 17)));
             }
 
-            if (!reader.IsDBNull(17))
+            if (!reader.IsDBNull(18))
             {
                 currentOriginal = new StoredDocumentFile(
-                    Guid.Parse(reader.GetString(17)),
+                    Guid.Parse(reader.GetString(18)),
                     editionId,
-                    (StoredDocumentFileKind)reader.GetInt32(18),
-                    reader.GetString(19),
+                    (StoredDocumentFileKind)reader.GetInt32(19),
                     reader.GetString(20),
-                    reader.GetInt64(21),
-                    reader.GetString(22),
-                    DateTimeOffset.Parse(reader.GetString(23), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+                    reader.GetString(21),
+                    reader.GetInt64(22),
+                    reader.GetString(23),
+                    DateTimeOffset.Parse(reader.GetString(24), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
             }
         }
 

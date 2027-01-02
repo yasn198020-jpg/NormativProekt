@@ -104,6 +104,13 @@ public sealed class WindowsSqliteDatabase
             "Discovered document update candidates",
             DocumentUpdateCandidatesSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            6,
+            "Document source provider identity",
+            DocumentSourceProviderIdentitySchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -156,6 +163,12 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string DocumentSourceProviderIdentitySchema = """
+        ALTER TABLE document_sources ADD COLUMN source_code TEXT NULL;
+        CREATE INDEX ix_document_sources_source_reference
+            ON document_sources (source_code COLLATE NOCASE, locator);
+        """;
 
     private const string DocumentUpdateCandidatesSchema = """
         CREATE TABLE document_update_candidates (

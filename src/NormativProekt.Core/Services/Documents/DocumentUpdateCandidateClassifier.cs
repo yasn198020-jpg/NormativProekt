@@ -25,6 +25,37 @@ public static class DocumentUpdateCandidateClassifier
             throw new ArgumentException("The catalog cannot contain null entries.", nameof(catalog));
         }
 
+        var matchingPublications = entries
+            .SelectMany(entry => entry.Sources
+                .Where(source =>
+                    source.SourceCode is not null &&
+                    string.Equals(source.SourceCode, hit.Reference.SourceCode, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(source.Locator, hit.Reference.Locator, StringComparison.Ordinal))
+                .Select(_ => entry.Edition.Id))
+            .Distinct()
+            .ToArray();
+
+        if (matchingPublications.Length == 1)
+        {
+            return new DocumentUpdateCandidate(
+                hit.Reference,
+                hit.Title,
+                hit.Designation,
+                detectedAtUtc,
+                DocumentUpdateCandidateKind.KnownPublication,
+                knownEditionId: matchingPublications[0]);
+        }
+
+        if (matchingPublications.Length > 1)
+        {
+            return new DocumentUpdateCandidate(
+                hit.Reference,
+                hit.Title,
+                hit.Designation,
+                detectedAtUtc,
+                DocumentUpdateCandidateKind.AmbiguousMatch);
+        }
+
         if (string.IsNullOrWhiteSpace(hit.Designation))
         {
             return NewDocument(hit, detectedAtUtc);
