@@ -18,6 +18,7 @@ public sealed class WindowsApplicationServices
         IFileStorage fileStorage,
         DocumentArchiveService documentArchive,
         IDocumentCatalogRepository documentCatalog,
+        WindowsDocumentStorageReconciliation documentStorageReconciliation,
         WindowsApplicationLogger logger,
         WindowsErrorHandler errorHandler,
         ICalculationModuleRegistry calculationModules)
@@ -27,6 +28,7 @@ public sealed class WindowsApplicationServices
         FileStorage = fileStorage;
         DocumentArchive = documentArchive;
         DocumentCatalog = documentCatalog;
+        DocumentStorageReconciliation = documentStorageReconciliation;
         Logger = logger;
         ErrorHandler = errorHandler;
         CalculationModules = calculationModules;
@@ -41,6 +43,8 @@ public sealed class WindowsApplicationServices
     public DocumentArchiveService DocumentArchive { get; }
 
     public IDocumentCatalogRepository DocumentCatalog { get; }
+
+    public WindowsDocumentStorageReconciliation DocumentStorageReconciliation { get; }
 
     public WindowsApplicationLogger Logger { get; }
 
@@ -59,6 +63,7 @@ public sealed class WindowsApplicationServices
         var acquisitionRepository = new SqliteDocumentAcquisitionRepository(database);
         var documentArchive = new DocumentArchiveService(fileStorage, acquisitionRepository);
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
+        var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
 
         // No production calculation module exists yet. Do not register a fake
         // Parking implementation merely to populate the application registry.
@@ -78,6 +83,7 @@ public sealed class WindowsApplicationServices
             fileStorage,
             documentArchive,
             documentCatalog,
+            documentStorageReconciliation,
             logger,
             errorHandler,
             calculationModules);
