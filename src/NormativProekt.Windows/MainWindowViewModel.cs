@@ -18,6 +18,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private DocumentUpdateCandidate? _selectedCandidate;
     private EditionChoice? _selectedEdition;
     private bool _isBusy;
+    private DocumentCandidateArtifact? _selectedArtifact;
 
     public MainWindowViewModel(WindowsApplicationServices services)
     {
@@ -38,7 +39,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             () => !IsBusy && SelectedCandidate is not null && SelectedEdition is not null &&
                   SelectedCandidate.Kind != DocumentUpdateCandidateKind.KnownPublication);
         CheckContentCommand = new AsyncCommand(CheckContentAsync, () => !IsBusy && SelectedCandidate is not null);
-        CompareTextCommand = new AsyncCommand(CompareTextAsync,
+        OpenCandidatePdfCommand = new AsyncCommand(OpenCandidatePdfAsync, () => !IsBusy && SelectedArtifact is not null);\n        CompareTextCommand = new AsyncCommand(CompareTextAsync,
             () => !IsBusy && SelectedCandidate?.Kind == DocumentUpdateCandidateKind.KnownPublication);
     }
 
@@ -47,13 +48,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<DocumentUpdateCandidate> Candidates { get; } = [];
     public ObservableCollection<EditionChoice> Editions { get; } = [];
     public ObservableCollection<string> HistoryItems { get; } = [];
-    public ObservableCollection<string> DiffItems { get; } = [];
+    public ObservableCollection<string> DiffItems { get; } = [];\n    public ObservableCollection<DocumentCandidateArtifact> CandidateArtifacts { get; } = [];
 
     public ICommand SearchCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand ConfirmEditionCommand { get; }
     public ICommand CheckContentCommand { get; }
-    public ICommand CompareTextCommand { get; }
+    public ICommand CompareTextCommand { get; }\n    public ICommand OpenCandidatePdfCommand { get; }
 
     public string DatabaseStatus { get; }
     public string DatabaseLocation { get; }
@@ -120,7 +121,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public EditionChoice? SelectedEdition
+    public DocumentCandidateArtifact? SelectedArtifact\n    {\n        get => _selectedArtifact;\n        set { if (SetProperty(ref _selectedArtifact, value)) NotifyCommands(); }\n    }\n\n    public EditionChoice? SelectedEdition
     {
         get => _selectedEdition;
         set
@@ -283,7 +284,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
         try
         {
-            await LoadHistoryAsync(candidate.Id);
+            await LoadHistoryAsync(candidate.Id);\n            await LoadCandidateArtifactsAsync(candidate.Id);
         }
         catch (Exception exception)
         {
@@ -294,11 +295,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private async Task LoadHistoryAsync(Guid candidateId)
     {
         var checks = await _services.DocumentUpdateContentChecks.GetByCandidateAsync(candidateId, 50, 0);
-        var comparisons = await _services.DocumentUpdateTextComparisons.GetByCandidateAsync(candidateId, 50, 0);
+        var comparisons = await _services.DocumentUpdateTextComparisons.GetByCandidateAsync(candidateId, 50, 0);\n        var inspections = await _services.CandidateInspections.GetByCandidateAsync(candidateId, 50, 0);
         HistoryItems.Clear();
         foreach (var check in checks)
             HistoryItems.Add($"Проверка файла · {check.CheckedAtUtc.ToLocalTime():g} · {check.Status}{(check.RequiresManualVerification ? " · HTTP: ручная проверка" : string.Empty)}");
-        foreach (var comparison in comparisons)
+        foreach (var inspection in inspections)\n            HistoryItems.Add($"Просмотр PDF · {inspection.InspectedAtUtc.ToLocalTime():g} · {inspection.Note ?? "без заметки"}");\n        foreach (var comparison in comparisons)
             HistoryItems.Add($"Сравнение текста · {comparison.ComparedAtUtc.ToLocalTime():g} · {comparison.Status}{(comparison.RequiresManualVerification ? " · HTTP: ручная проверка" : string.Empty)}");
         LastContentCheck = checks.Count > 0
             ? FormatContentCheck(checks[0])
@@ -317,7 +318,25 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    private static string FormatContentCheck(DocumentUpdateContentCheck check)
+
+    private async Task LoadCandidateArtifactsAsync(Guid candidateId)
+    {
+        var items = await _services.CandidateArtifacts.GetByCandidateAsync(candidateId, 200, 0);
+        CandidateArtifacts.Clear();
+        foreach (var item in items) CandidateArtifacts.Add(item);
+        SelectedArtifact = CandidateArtifacts.FirstOrDefault();
+    }
+
+    private async Task OpenCandidatePdfAsync()
+    {
+        if (SelectedArtifact is null) return;
+        var artifact = SelectedArtifact;
+        var window = new CandidatePdfViewerWindow(_services, artifact);
+        window.Owner = System.Windows.Application.Current.MainWindow;
+        window.ShowDialog();
+        await LoadHistoryAsync(artifact.CandidateId);
+    }
+\n    private static string FormatContentCheck(DocumentUpdateContentCheck check)
     {
         var candidateHash = check.CandidateSha256 is null ? "не получен" : check.CandidateSha256;
         var baselineHash = check.BaselineSha256 is null ? "нет архивной базы" : check.BaselineSha256;
@@ -344,7 +363,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private void NotifyCommands()
     {
-        foreach (var command in new[] { SearchCommand, RefreshCommand, ConfirmEditionCommand, CheckContentCommand, CompareTextCommand })
+        foreach (var command in new[] { SearchCommand, RefreshCommand, ConfirmEditionCommand, CheckContentCommand, CompareTextCommand, OpenCandidatePdfCommand })
             (command as AsyncCommand)?.NotifyCanExecuteChanged();
     }
 
