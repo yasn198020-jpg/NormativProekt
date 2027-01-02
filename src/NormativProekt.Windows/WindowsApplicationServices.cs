@@ -173,6 +173,7 @@ public sealed class WindowsApplicationServices
             documentUpdateCandidates,
             candidateArtifacts,
             candidatePdfStorage,
+            candidateInspections,
             documentUpdateCandidateReviews,
             documentUpdateCandidateReview,
             documentUpdateCandidateScan,
