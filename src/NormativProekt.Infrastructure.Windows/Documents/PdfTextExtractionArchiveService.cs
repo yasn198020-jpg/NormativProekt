@@ -74,11 +74,54 @@ public sealed class PdfTextExtractionArchiveService
         {
             if (derivedFile is not null)
                 throw new PdfTextExtractionArchivePersistenceException(
-                    original, derivedFile, extraction, exception);
+                    original, derivedFile, extraction, extractedAtUtc, exception);
             throw;
         }
 
         return new PdfTextExtractionArchiveResult(original, derivedFile, extraction, extractedAtUtc);
+    }
+
+    /// <summary>
+    /// Retries the catalog transaction for a preserved extraction after the cause of
+    /// the original persistence failure has been resolved. Both physical files and
+    /// their immutable metadata are revalidated before any SQLite write.
+    /// </summary>
+    public async Task<PdfTextExtractionArchiveResult> RecoverPersistenceFailureAsync(
+        PdfTextExtractionArchivePersistenceException failure,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        var currentOriginal = await _fileStorage.GetMetadataAsync(
+            failure.OriginalFile.Id, cancellationToken);
+        var currentDerived = await _fileStorage.GetMetadataAsync(
+            failure.DerivedFile.Id, cancellationToken);
+
+        if (currentOriginal != failure.OriginalFile ||
+            currentDerived != failure.DerivedFile)
+            throw new InvalidDataException(
+                "Stored file metadata changed after the extraction persistence failure; recovery is blocked.");
+
+        if (!await _fileStorage.VerifyIntegrityAsync(failure.OriginalFile.Id, cancellationToken))
+            throw new InvalidDataException(
+                "The original PDF failed its integrity check; extraction recovery is blocked.");
+
+        if (!await _fileStorage.VerifyIntegrityAsync(failure.DerivedFile.Id, cancellationToken))
+            throw new InvalidDataException(
+                "The derived text file failed its integrity check; extraction recovery is blocked.");
+
+        await _repository.SaveAsync(
+            failure.OriginalFile,
+            failure.DerivedFile,
+            failure.Extraction,
+            failure.ExtractedAtUtc,
+            cancellationToken);
+
+        return new PdfTextExtractionArchiveResult(
+            failure.OriginalFile,
+            failure.DerivedFile,
+            failure.Extraction,
+            failure.ExtractedAtUtc);
     }
 }
 
@@ -89,17 +132,20 @@ public sealed class PdfTextExtractionArchivePersistenceException : Exception
         StoredDocumentFile originalFile,
         StoredDocumentFile derivedFile,
         PdfTextExtractionResult extraction,
+        DateTimeOffset extractedAtUtc,
         Exception innerException)
         : base("The extracted text file was stored, but its provenance could not be committed. The derived file is preserved for reconciliation.", innerException)
     {
         OriginalFile = originalFile;
         DerivedFile = derivedFile;
         Extraction = extraction;
+        ExtractedAtUtc = extractedAtUtc;
     }
 
     public StoredDocumentFile OriginalFile { get; }
     public StoredDocumentFile DerivedFile { get; }
     public PdfTextExtractionResult Extraction { get; }
+    public DateTimeOffset ExtractedAtUtc { get; }
 }
 
 public sealed record PdfTextExtractionArchiveResult(
