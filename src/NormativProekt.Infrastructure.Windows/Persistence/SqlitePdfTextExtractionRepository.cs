@@ -10,7 +10,7 @@ namespace NormativProekt.Infrastructure.Windows.Persistence;
 /// Persists PDF text extraction provenance and, when present, its derived text file
 /// metadata in one SQLite transaction.
 /// </summary>
-public sealed class SqlitePdfTextExtractionRepository
+public sealed class SqlitePdfTextExtractionRepository : IDocumentTextExtractionRepository
 {
     private readonly WindowsSqliteDatabase _database;
 
@@ -18,6 +18,51 @@ public sealed class SqlitePdfTextExtractionRepository
     {
         ArgumentNullException.ThrowIfNull(database);
         _database = database;
+    }
+
+    public async Task<ArchivedPdfTextExtraction?> GetLatestSuccessfulAsync(
+        Guid originalFileId,
+        CancellationToken cancellationToken = default)
+    {
+        if (originalFileId == Guid.Empty)
+            throw new ArgumentException("Original file identifier cannot be empty.", nameof(originalFileId));
+
+        await using var connection = await _database.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT e.original_sha256, e.page_count, e.character_count, e.extractor, e.extracted_at_utc,
+                   f.id, f.edition_id, f.kind, f.file_name, f.media_type, f.length, f.sha256, f.stored_at_utc
+            FROM document_text_extractions e
+            INNER JOIN stored_document_files f ON f.id = e.derived_file_id
+            WHERE e.original_file_id = $originalFileId
+              AND e.status = 1
+              AND e.derived_file_id IS NOT NULL
+            ORDER BY e.extracted_at_utc DESC, e.id
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$originalFileId", originalFileId.ToString("D"));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+            return null;
+
+        var derivedFile = new StoredDocumentFile(
+            Guid.Parse(reader.GetString(5)),
+            Guid.Parse(reader.GetString(6)),
+            (StoredDocumentFileKind)reader.GetInt32(7),
+            reader.GetString(8),
+            reader.GetString(9),
+            reader.GetInt64(10),
+            reader.GetString(11),
+            DateTimeOffset.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+
+        return new ArchivedPdfTextExtraction(
+            originalFileId,
+            reader.GetString(0),
+            derivedFile,
+            reader.GetInt32(1),
+            reader.GetInt32(2),
+            reader.GetString(3),
+            DateTimeOffset.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
     }
 
     public async Task SaveAsync(

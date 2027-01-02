@@ -118,6 +118,13 @@ public sealed class WindowsSqliteDatabase
             "Document update content check history",
             DocumentUpdateContentChecksSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            8,
+            "Document update text comparison history",
+            DocumentUpdateTextComparisonsSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -170,6 +177,47 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string DocumentUpdateTextComparisonsSchema = """
+        CREATE TABLE document_update_text_comparisons (
+            id TEXT NOT NULL PRIMARY KEY,
+            candidate_id TEXT NOT NULL,
+            compared_at_utc TEXT NOT NULL,
+            status INTEGER NOT NULL CHECK (status BETWEEN 1 AND 10),
+            baseline_edition_id TEXT NULL,
+            baseline_original_file_id TEXT NULL,
+            baseline_text_file_id TEXT NULL,
+            baseline_text_sha256 TEXT NULL CHECK (baseline_text_sha256 IS NULL OR
+                (length(baseline_text_sha256) = 64 AND baseline_text_sha256 NOT GLOB '*[^0-9a-f]*')),
+            candidate_text_sha256 TEXT NULL CHECK (candidate_text_sha256 IS NULL OR
+                (length(candidate_text_sha256) = 64 AND candidate_text_sha256 NOT GLOB '*[^0-9a-f]*')),
+            baseline_page_count INTEGER NULL CHECK (baseline_page_count IS NULL OR baseline_page_count >= 0),
+            candidate_page_count INTEGER NULL CHECK (candidate_page_count IS NULL OR candidate_page_count >= 0),
+            candidate_extractor TEXT NULL,
+            segments_json TEXT NOT NULL,
+            acquisition_uri TEXT NULL,
+            transport INTEGER NULL CHECK (transport IS NULL OR transport IN (1, 2)),
+            diagnostic TEXT NULL,
+            FOREIGN KEY (candidate_id) REFERENCES document_update_candidates (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (baseline_edition_id) REFERENCES document_editions (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (baseline_original_file_id) REFERENCES stored_document_files (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            FOREIGN KEY (baseline_text_file_id) REFERENCES stored_document_files (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            CHECK ((acquisition_uri IS NULL AND transport IS NULL) OR
+                   (acquisition_uri IS NOT NULL AND transport IS NOT NULL)),
+            CHECK (status != 1 OR
+                   (baseline_edition_id IS NOT NULL AND baseline_original_file_id IS NOT NULL AND
+                    baseline_text_file_id IS NOT NULL AND baseline_text_sha256 IS NOT NULL AND
+                    candidate_text_sha256 IS NOT NULL AND baseline_page_count IS NOT NULL AND
+                    candidate_page_count IS NOT NULL AND candidate_extractor IS NOT NULL))
+        );
+
+        CREATE INDEX ix_document_update_text_comparisons_candidate
+            ON document_update_text_comparisons (candidate_id, compared_at_utc);
+        """;
 
     private const string DocumentUpdateContentChecksSchema = """
         CREATE TABLE document_update_content_checks (

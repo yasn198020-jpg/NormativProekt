@@ -88,7 +88,7 @@ public sealed class WindowsSqliteDatabaseTests
             WHERE type = 'table' AND name IN (
                 'schema_migrations', 'normative_documents', 'document_editions',
                 'document_sources', 'stored_document_files', 'document_text_extractions',
-                'document_update_candidates', 'document_update_content_checks')
+                'document_update_candidates', 'document_update_content_checks', 'document_update_text_comparisons')
             ORDER BY name;
             """;
         var names = new List<string>();
@@ -108,6 +108,7 @@ public sealed class WindowsSqliteDatabaseTests
                 "document_text_extractions",
                 "document_update_candidates",
                 "document_update_content_checks",
+                "document_update_text_comparisons",
                 "normative_documents",
                 "schema_migrations",
                 "stored_document_files"
@@ -131,8 +132,8 @@ public sealed class WindowsSqliteDatabaseTests
 
         await using var migrationCommand = connection.CreateCommand();
         migrationCommand.CommandText =
-            "SELECT COUNT(*) FROM schema_migrations WHERE version IN (1, 2, 3, 4, 5, 6, 7);";
-        Assert.AreEqual(7, Convert.ToInt32(
+            "SELECT COUNT(*) FROM schema_migrations WHERE version IN (1, 2, 3, 4, 5, 6, 7, 8);";
+        Assert.AreEqual(8, Convert.ToInt32(
             await migrationCommand.ExecuteScalarAsync()));
     }
 

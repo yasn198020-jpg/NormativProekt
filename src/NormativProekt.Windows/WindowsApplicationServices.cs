@@ -21,6 +21,7 @@ public sealed class WindowsApplicationServices
         IDocumentCatalogRepository documentCatalog,
         IDocumentUpdateCandidateRepository documentUpdateCandidates,
         IDocumentUpdateContentCheckRepository documentUpdateContentChecks,
+        IDocumentUpdateTextComparisonRepository documentUpdateTextComparisons,
         WindowsDocumentStorageReconciliation documentStorageReconciliation,
         DocumentFileRecoveryService documentFileRecovery,
         WindowsApplicationLogger logger,
@@ -35,6 +36,7 @@ public sealed class WindowsApplicationServices
         DocumentCatalog = documentCatalog;
         DocumentUpdateCandidates = documentUpdateCandidates;
         DocumentUpdateContentChecks = documentUpdateContentChecks;
+        DocumentUpdateTextComparisons = documentUpdateTextComparisons;
         DocumentStorageReconciliation = documentStorageReconciliation;
         DocumentFileRecovery = documentFileRecovery;
         Logger = logger;
@@ -57,6 +59,8 @@ public sealed class WindowsApplicationServices
     public IDocumentUpdateCandidateRepository DocumentUpdateCandidates { get; }
 
     public IDocumentUpdateContentCheckRepository DocumentUpdateContentChecks { get; }
+
+    public IDocumentUpdateTextComparisonRepository DocumentUpdateTextComparisons { get; }
 
     public WindowsDocumentStorageReconciliation DocumentStorageReconciliation { get; }
 
@@ -87,6 +91,7 @@ public sealed class WindowsApplicationServices
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
         IDocumentUpdateCandidateRepository documentUpdateCandidates = new SqliteDocumentUpdateCandidateRepository(database);
         IDocumentUpdateContentCheckRepository documentUpdateContentChecks = new SqliteDocumentUpdateContentCheckRepository(database);
+        IDocumentUpdateTextComparisonRepository documentUpdateTextComparisons = new SqliteDocumentUpdateTextComparisonRepository(database);
         var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
         var documentFileRecovery = new DocumentFileRecoveryService(
             fileStorage, new SqliteDocumentFileRecoveryRepository(database));
@@ -112,6 +117,7 @@ public sealed class WindowsApplicationServices
             documentCatalog,
             documentUpdateCandidates,
             documentUpdateContentChecks,
+            documentUpdateTextComparisons,
             documentStorageReconciliation,
             documentFileRecovery,
             logger,
