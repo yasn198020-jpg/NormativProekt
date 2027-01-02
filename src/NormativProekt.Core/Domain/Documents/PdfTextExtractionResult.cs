@@ -38,9 +38,10 @@ public sealed class PdfTextExtractionResult
             throw new ArgumentException("A successful extraction must contain text.", nameof(pageTexts));
         }
 
-        if (status == PdfTextExtractionStatus.NoTextLayer && !string.IsNullOrWhiteSpace(Text))
+        if (status is PdfTextExtractionStatus.NoTextLayer or PdfTextExtractionStatus.Failed &&
+            !string.IsNullOrWhiteSpace(Text))
         {
-            throw new ArgumentException("A PDF with extracted text cannot have NoTextLayer status.", nameof(pageTexts));
+            throw new ArgumentException("A result without successful extraction cannot contain extracted text.", nameof(pageTexts));
         }
     }
 
@@ -62,5 +63,6 @@ public sealed class PdfTextExtractionResult
 public enum PdfTextExtractionStatus
 {
     Succeeded = 1,
-    NoTextLayer = 2
+    NoTextLayer = 2,
+    Failed = 3
 }
