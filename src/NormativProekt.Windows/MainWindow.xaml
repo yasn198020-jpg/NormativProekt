@@ -2,22 +2,189 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="НормативПроект"
-        Width="1000"
-        Height="650"
-        MinWidth="800"
-        MinHeight="500"
+        Width="1120"
+        Height="760"
+        MinWidth="900"
+        MinHeight="620"
+        Background="#F3F5F9"
+        FontFamily="Segoe UI"
         WindowStartupLocation="CenterScreen">
     <Grid>
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-            <TextBlock Text="НормативПроект"
-                       FontSize="30"
-                       FontWeight="SemiBold"
-                       HorizontalAlignment="Center" />
-            <TextBlock Text="Основа приложения подготовлена"
-                       Margin="0,12,0,0"
-                       FontSize="16"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="248" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0"
+                Background="#17243B"
+                Padding="22">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="НормативПроект"
+                               Foreground="White"
+                               FontSize="23"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="РАБОЧАЯ ОБЛАСТЬ"
+                               Margin="0,10,0,28"
+                               Foreground="#AAB8CF"
+                               FontSize="10"
+                               FontWeight="Bold" />
+                    <Border Background="#2A3B58"
+                            CornerRadius="7"
+                            Padding="12,10">
+                        <TextBlock Text="Главная"
+                                   Foreground="White"
+                                   FontSize="14"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                    <TextBlock Text="Нормативные документы"
+                               Margin="12,22,0,0"
+                               Foreground="#9EACC2"
+                               FontSize="13" />
+                    <TextBlock Text="Проекты"
+                               Margin="12,18,0,0"
+                               Foreground="#9EACC2"
+                               FontSize="13" />
+                    <TextBlock Text="Расчёты"
+                               Margin="12,18,0,0"
+                               Foreground="#9EACC2"
+                               FontSize="13" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Border Height="1"
+                            Background="#34445F"
+                            Margin="0,0,0,14" />
+                    <TextBlock Text="Локальное приложение"
+                               Foreground="#AAB8CF"
+                               FontSize="12" />
+                    <TextBlock Text="Работа без обязательного подключения к сети"
+                               Margin="0,5,0,0"
+                               Foreground="#8292AB"
+                               FontSize="11"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="72" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Background="White"
+                    BorderBrush="#E4E8EF"
+                    BorderThickness="0,0,0,1"
+                    Padding="28,0">
+                <DockPanel VerticalAlignment="Center">
+                    <TextBlock Text="Главная"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="#202B3C" />
+                    <TextBlock DockPanel.Dock="Right"
+                               Text="{Binding ApplicationStatus}"
+                               Foreground="#47765D"
+                               FontSize="12"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="32">
+                    <TextBlock Text="Добро пожаловать!"
+                               FontSize="28"
+                               FontWeight="SemiBold"
+                               Foreground="#202B3C" />
+                    <TextBlock Text="Базовая рабочая область Windows-клиента."
+                               Margin="0,8,0,28"
+                               FontSize="14"
+                               Foreground="#687589" />
+
+                    <TextBlock Text="Состояние локальной инфраструктуры"
+                               Margin="0,0,0,14"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="#28364A" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Background="White"
+                                BorderBrush="#E4E8EF"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="18">
+                            <StackPanel>
+                                <TextBlock Text="Локальная база SQLite"
+                                           Foreground="#687589"
+                                           FontSize="12" />
+                                <TextBlock Text="{Binding DatabaseStatus}"
+                                           Margin="0,10,0,8"
+                                           Foreground="#2E7652"
+                                           FontSize="20"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding DatabaseLocation}"
+                                           Foreground="#687589"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2"
+                                Background="White"
+                                BorderBrush="#E4E8EF"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="18">
+                            <StackPanel>
+                                <TextBlock Text="Файловое хранилище"
+                                           Foreground="#687589"
+                                           FontSize="12" />
+                                <TextBlock Text="{Binding FileStorageStatus}"
+                                           Margin="0,10,0,8"
+                                           Foreground="#2E7652"
+                                           FontSize="20"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="Оригиналы и производные файлы хранятся отдельно от базы данных."
+                                           Foreground="#687589"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Background="White"
+                            BorderBrush="#E4E8EF"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="18"
+                            Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Общее ядро и расчётные модули"
+                                       Foreground="#687589"
+                                       FontSize="12" />
+                            <TextBlock Text="{Binding RegisteredModulesStatus}"
+                                       Margin="0,10,0,0"
+                                       Foreground="#28364A"
+                                       FontSize="15"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="Реестр модулей создан в точке запуска приложения. Предметные модули подключаются после появления готовых реализаций."
+                                       Margin="0,7,0,0"
+                                       Foreground="#687589"
+                                       FontSize="11"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Window>
