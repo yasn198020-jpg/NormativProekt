@@ -47,7 +47,7 @@ public sealed class WindowsCandidatePdfStorage : ICandidatePdfStorage
         return Task.FromResult(stream);
     }
 
-    public async Task<bool> VerifyIntegrityAsync(Guid candidateId, Guid artifactId, long expectedLength,
+    public Task DeleteUnregisteredAsync(Guid candidateId, Guid artifactId, CancellationToken cancellationToken = default)\n    {\n        cancellationToken.ThrowIfCancellationRequested();\n        var path = _paths.GetCandidateArtifactPath(candidateId, artifactId);\n        if (File.Exists(path)) File.Delete(path);\n        return Task.CompletedTask;\n    }\n\n    public async Task<bool> VerifyIntegrityAsync(Guid candidateId, Guid artifactId, long expectedLength,
         string expectedSha256, CancellationToken cancellationToken = default)
     {
         await using var stream = await OpenReadAsync(candidateId, artifactId, cancellationToken);
