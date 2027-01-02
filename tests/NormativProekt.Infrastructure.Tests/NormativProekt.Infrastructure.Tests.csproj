@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MSTest" />
+    <PackageReference Include="TesseractOCR.Languages.Russian" />
     <ProjectReference Include="..\..\src\NormativProekt.Infrastructure.Windows\NormativProekt.Infrastructure.Windows.csproj" />
   </ItemGroup>
 </Project>
