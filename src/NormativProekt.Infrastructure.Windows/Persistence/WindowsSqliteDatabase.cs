@@ -97,6 +97,13 @@ public sealed class WindowsSqliteDatabase
             "PDF OCR provenance",
             PdfOcrMetadataSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            5,
+            "Discovered document update candidates",
+            DocumentUpdateCandidatesSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -149,6 +156,31 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string DocumentUpdateCandidatesSchema = """
+        CREATE TABLE document_update_candidates (
+            id TEXT NOT NULL PRIMARY KEY,
+            source_code TEXT NOT NULL COLLATE NOCASE,
+            locator TEXT NOT NULL,
+            title TEXT NOT NULL,
+            designation TEXT NULL,
+            detected_at_utc TEXT NOT NULL,
+            candidate_kind INTEGER NOT NULL CHECK (candidate_kind IN (1, 2, 3, 4)),
+            suggested_document_id TEXT NULL,
+            known_edition_id TEXT NULL,
+            review_status INTEGER NOT NULL DEFAULT 1 CHECK (review_status = 1),
+            CHECK ((candidate_kind = 2 AND suggested_document_id IS NOT NULL) OR
+                   (candidate_kind <> 2 AND suggested_document_id IS NULL)),
+            CHECK ((candidate_kind = 4 AND known_edition_id IS NOT NULL) OR
+                   (candidate_kind <> 4 AND known_edition_id IS NULL))
+        );
+
+        CREATE UNIQUE INDEX ux_document_update_candidates_source_locator
+            ON document_update_candidates (source_code COLLATE NOCASE, locator);
+
+        CREATE INDEX ix_document_update_candidates_pending
+            ON document_update_candidates (review_status, detected_at_utc);
+        """;
 
     private const string PdfDocumentMetadataSchema = """
         ALTER TABLE document_text_extractions
