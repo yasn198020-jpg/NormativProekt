@@ -1,3 +1,4 @@
+using NormativProekt.Core.Contracts;
 using System.Security.Cryptography;
 
 namespace NormativProekt.Infrastructure.Windows.Storage;
