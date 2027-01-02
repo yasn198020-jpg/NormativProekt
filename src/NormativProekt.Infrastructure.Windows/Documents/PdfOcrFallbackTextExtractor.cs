@@ -68,7 +68,9 @@ public sealed class PdfOcrFallbackTextExtractor : IPdfTextExtractor
 
             ValidateBatch(batch, missingPages, textResult.PageCount);
 
-            var pageTexts = textResult.PageTexts.ToArray();
+            var pageTexts = textResult.PageTexts
+                .Select(text => string.IsNullOrWhiteSpace(text) ? string.Empty : text)
+                .ToArray();
             foreach (var page in batch.Pages)
             {
                 if (!string.IsNullOrWhiteSpace(page.Text))
@@ -136,7 +138,9 @@ public sealed class PdfOcrFallbackTextExtractor : IPdfTextExtractor
 
         return new PdfTextExtractionResult(
             hasSelectableText ? PdfTextExtractionStatus.Succeeded : PdfTextExtractionStatus.Failed,
-            hasSelectableText ? textResult.PageTexts : textResult.PageTexts.Select(_ => string.Empty).ToArray(),
+            textResult.PageTexts
+                .Select(page => string.IsNullOrWhiteSpace(page) ? string.Empty : page)
+                .ToArray(),
             $"{textResult.Extractor}; Tesseract OCR",
             diagnostic,
             textResult.Metadata,
