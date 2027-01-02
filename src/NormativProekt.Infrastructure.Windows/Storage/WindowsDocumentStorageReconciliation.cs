@@ -5,11 +5,6 @@ using NormativProekt.Infrastructure.Windows.Persistence;
 
 namespace NormativProekt.Infrastructure.Windows.Storage;
 
-/// <summary>
-/// Describes a physical document payload that has no corresponding catalog row.
-/// Metadata is optional because a process can stop after publishing the payload
-/// but before publishing its metadata index.
-/// </summary>
 public sealed record UncatalogedDocumentFile(
     Guid Id,
     Guid EditionId,
@@ -18,9 +13,39 @@ public sealed record UncatalogedDocumentFile(
     string ActualSha256,
     StoredDocumentFile? Metadata);
 
+public enum DocumentStorageIssueKind
+{
+    UnexpectedPayloadPath,
+    TemporaryPayloadArtifact,
+    UnexpectedMetadataFile,
+    InvalidMetadataFileName,
+    CorruptedMetadata,
+    EmptyMetadata,
+    MetadataFileNameMismatch,
+    DuplicateMetadata,
+    MetadataWithoutPayload,
+    PayloadWithoutMetadata,
+    PayloadPathMismatch,
+    PayloadIntegrityMismatch,
+    CatalogEntryWithoutMetadata,
+    UnreadablePayload,
+    UnreadableMetadata
+}
+
+public sealed record DocumentStorageIssue(
+    DocumentStorageIssueKind Kind,
+    string Path,
+    string Description,
+    Guid? FileId = null,
+    Guid? EditionId = null);
+
+public sealed record DocumentStorageReconciliationReport(
+    IReadOnlyList<UncatalogedDocumentFile> UncatalogedFiles,
+    IReadOnlyList<DocumentStorageIssue> Issues);
+
 /// <summary>
-/// Finds document payloads that exist in the file store but are not registered
-/// in stored_document_files. The operation is read-only and never deletes files.
+/// Performs a read-only comparison of document payloads, JSON metadata and SQLite
+/// file records. Findings are diagnostic only; this service never changes stored data.
 /// </summary>
 public sealed class WindowsDocumentStorageReconciliation
 {
@@ -37,31 +62,26 @@ public sealed class WindowsDocumentStorageReconciliation
         _database = database;
     }
 
+    /// <summary>
+    /// Backward-compatible view of recoverable candidates. Use InspectAsync to
+    /// receive anomalies that require manual review as well.
+    /// </summary>
     public async Task<IReadOnlyList<UncatalogedDocumentFile>> FindUncatalogedFilesAsync(
         CancellationToken cancellationToken = default)
     {
-        var catalogedIds = new HashSet<Guid>();
-        await using (var connection = await _database.OpenConnectionAsync(cancellationToken))
-        await using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "SELECT id FROM stored_document_files;";
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (Guid.TryParse(reader.GetString(0), out var id))
-                    catalogedIds.Add(id);
-                else
-                    throw new InvalidDataException("The document catalog contains an invalid stored-file identifier.");
-            }
-        }
+        var report = await InspectAsync(cancellationToken);
+        return report.UncatalogedFiles;
+    }
 
-        if (!Directory.Exists(_paths.OriginalsDirectory) &&
-            !Directory.Exists(_paths.DerivedDirectory))
-            return Array.Empty<UncatalogedDocumentFile>();
+    public async Task<DocumentStorageReconciliationReport> InspectAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var catalogedIds = await ReadCatalogedIdsAsync(cancellationToken);
+        var issues = new List<DocumentStorageIssue>();
+        var candidates = new List<UncatalogedDocumentFile>();
+        var metadataById = await ReadMetadataIndexAsync(issues, cancellationToken);
 
-        var metadataById = await ReadMetadataIndexAsync(cancellationToken);
-        var result = new List<UncatalogedDocumentFile>();
+        InspectMetadataWithoutPayload(metadataById, issues, cancellationToken);
 
         foreach (var (root, kind) in new[]
                  {
@@ -72,83 +92,318 @@ public sealed class WindowsDocumentStorageReconciliation
             if (!Directory.Exists(root))
                 continue;
 
-            foreach (var contentPath in Directory.EnumerateFiles(root, "*.bin", SearchOption.AllDirectories))
+            foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var idText = Path.GetFileNameWithoutExtension(contentPath);
-                if (!Guid.TryParseExact(idText, "N", out var fileId))
+                var name = Path.GetFileName(path);
+
+                if (name.Equals(".original.lock", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                if (catalogedIds.Contains(fileId))
+                if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                {
+                    issues.Add(new DocumentStorageIssue(
+                        DocumentStorageIssueKind.TemporaryPayloadArtifact,
+                        path,
+                        "Обнаружен временный файл, оставшийся в каталоге хранилища."));
                     continue;
+                }
 
-                var editionDirectory = Directory.GetParent(contentPath);
-                if (editionDirectory is null ||
-                    !Guid.TryParseExact(editionDirectory.Name, "N", out var editionId))
+                if (!TryParsePayloadPath(root, path, out var editionId, out var fileId))
+                {
+                    issues.Add(new DocumentStorageIssue(
+                        DocumentStorageIssueKind.UnexpectedPayloadPath,
+                        path,
+                        "Файл находится не по ожидаемому пути <редакция GUID>/<файл GUID>.bin."));
                     continue;
+                }
 
-                var (length, sha256) = await CalculateFileFingerprintAsync(contentPath, cancellationToken);
+                (long Length, string Sha256) fingerprint;
+                try
+                {
+                    fingerprint = await CalculateFileFingerprintAsync(path, cancellationToken);
+                }
+                catch (Exception exception) when (
+                    exception is IOException or UnauthorizedAccessException)
+                {
+                    issues.Add(new DocumentStorageIssue(
+                        DocumentStorageIssueKind.UnreadablePayload,
+                        path,
+                        $"Не удалось прочитать файл: {exception.Message}",
+                        fileId,
+                        editionId));
+                    continue;
+                }
+
                 metadataById.TryGetValue(fileId, out var metadata);
+                if (metadata is null)
+                {
+                    issues.Add(new DocumentStorageIssue(
+                        DocumentStorageIssueKind.PayloadWithoutMetadata,
+                        path,
+                        "Для физического файла не найден корректный JSON-файл метаданных.",
+                        fileId,
+                        editionId));
 
-                // Do not trust a metadata index that points at a different payload.
-                if (metadata is not null &&
-                    (metadata.EditionId != editionId || metadata.Kind != kind))
-                    throw new InvalidDataException(
-                        $"Metadata for stored file '{fileId:N}' does not match its physical location.");
+                    if (!catalogedIds.Contains(fileId))
+                    {
+                        candidates.Add(new UncatalogedDocumentFile(
+                            fileId, editionId, kind,
+                            fingerprint.Length, fingerprint.Sha256, null));
+                    }
 
-                result.Add(new UncatalogedDocumentFile(
-                    fileId,
-                    editionId,
-                    kind,
-                    length,
-                    sha256,
-                    metadata));
+                    continue;
+                }
+
+                var expectedPath = TryGetExpectedContentPath(metadata);
+                if (metadata.Id != fileId ||
+                    metadata.EditionId != editionId ||
+                    metadata.Kind != kind ||
+                    expectedPath is null ||
+                    !Path.GetFullPath(expectedPath).Equals(
+                        Path.GetFullPath(path),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    issues.Add(new DocumentStorageIssue(
+                        DocumentStorageIssueKind.PayloadPathMismatch,
+                        path,
+                        "Путь физического файла не соответствует идентификаторам и типу из JSON-метаданных.",
+                        fileId,
+                        editionId));
+                    continue;
+                }
+
+                var integrityMatches =
+                    fingerprint.Length == metadata.Length &&
+                    string.Equals(fingerprint.Sha256, metadata.Sha256, StringComparison.Ordinal);
+
+                if (!integrityMatches)
+                {
+                    issues.Add(new DocumentStorageIssue(
+                        DocumentStorageIssueKind.PayloadIntegrityMismatch,
+                        path,
+                        "Фактические длина или SHA-256 не совпадают с JSON-метаданными.",
+                        fileId,
+                        editionId));
+                    continue;
+                }
+
+                if (!catalogedIds.Contains(fileId))
+                {
+                    candidates.Add(new UncatalogedDocumentFile(
+                        fileId,
+                        editionId,
+                        kind,
+                        fingerprint.Length,
+                        fingerprint.Sha256,
+                        metadata));
+                }
             }
         }
 
-        return result
-            .OrderBy(item => item.EditionId)
-            .ThenBy(item => item.Id)
-            .ToArray();
+        foreach (var catalogedId in catalogedIds)
+        {
+            if (!metadataById.ContainsKey(catalogedId))
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.CatalogEntryWithoutMetadata,
+                    _paths.MetadataDirectory,
+                    "В SQLite есть запись файла, но корректные JSON-метаданные не найдены.",
+                    catalogedId));
+            }
+        }
+
+        return new DocumentStorageReconciliationReport(
+            candidates.OrderBy(item => item.EditionId).ThenBy(item => item.Id).ToArray(),
+            issues.OrderBy(item => item.Kind).ThenBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray());
+    }
+
+    private async Task<HashSet<Guid>> ReadCatalogedIdsAsync(CancellationToken cancellationToken)
+    {
+        var result = new HashSet<Guid>();
+        await using var connection = await _database.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id FROM stored_document_files;";
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!Guid.TryParse(reader.GetString(0), out var id))
+                throw new InvalidDataException(
+                    "The document catalog contains an invalid stored-file identifier.");
+            result.Add(id);
+        }
+
+        return result;
     }
 
     private async Task<Dictionary<Guid, StoredDocumentFile>> ReadMetadataIndexAsync(
+        List<DocumentStorageIssue> issues,
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<Guid, StoredDocumentFile>();
         if (!Directory.Exists(_paths.MetadataDirectory))
             return result;
 
-        foreach (var metadataPath in Directory.EnumerateFiles(
-                     _paths.MetadataDirectory, "*.json", SearchOption.TopDirectoryOnly))
+        foreach (var path in Directory.EnumerateFiles(
+                     _paths.MetadataDirectory, "*", SearchOption.TopDirectoryOnly))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await using var stream = new FileStream(
-                metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var name = Path.GetFileName(path);
+
+            if (!name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                issues.Add(new DocumentStorageIssue(
+                    name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+                        ? DocumentStorageIssueKind.TemporaryPayloadArtifact
+                        : DocumentStorageIssueKind.UnexpectedMetadataFile,
+                    path,
+                    "В каталоге JSON-метаданных найден файл неожиданного типа."));
+                continue;
+            }
+
+            var stem = Path.GetFileNameWithoutExtension(name);
+            var hasFileNameId = Guid.TryParseExact(stem, "N", out var fileNameId);
+            if (!hasFileNameId)
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.InvalidMetadataFileName,
+                    path,
+                    "Имя JSON-файла метаданных не содержит GUID в формате N."));
+            }
 
             StoredDocumentFile? metadata;
             try
             {
+                await using var stream = new FileStream(
+                    path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 metadata = await JsonSerializer.DeserializeAsync<StoredDocumentFile>(
                     stream, cancellationToken: cancellationToken);
             }
             catch (JsonException exception)
             {
-                throw new InvalidDataException(
-                    $"File storage metadata '{Path.GetFileName(metadataPath)}' is corrupted.", exception);
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.CorruptedMetadata,
+                    path,
+                    $"JSON метаданных повреждён: {exception.Message}",
+                    hasFileNameId ? fileNameId : null));
+                continue;
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException)
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.UnreadableMetadata,
+                    path,
+                    $"Не удалось прочитать метаданные: {exception.Message}",
+                    hasFileNameId ? fileNameId : null));
+                continue;
             }
 
             if (metadata is null)
-                throw new InvalidDataException(
-                    $"File storage metadata '{Path.GetFileName(metadataPath)}' is empty.");
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.EmptyMetadata,
+                    path,
+                    "JSON-файл не содержит объекта метаданных.",
+                    hasFileNameId ? fileNameId : null));
+                continue;
+            }
+
+            if (!hasFileNameId || metadata.Id != fileNameId)
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.MetadataFileNameMismatch,
+                    path,
+                    "GUID в имени JSON-файла не совпадает с идентификатором внутри метаданных.",
+                    metadata.Id,
+                    metadata.EditionId));
+            }
+
+            if (!Enum.IsDefined(metadata.Kind) || metadata.Id == Guid.Empty ||
+                metadata.EditionId == Guid.Empty)
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.CorruptedMetadata,
+                    path,
+                    "Метаданные содержат пустые идентификаторы или неизвестный тип файла.",
+                    metadata.Id,
+                    metadata.EditionId));
+                continue;
+            }
 
             if (!result.TryAdd(metadata.Id, metadata))
-                throw new InvalidDataException(
-                    $"Duplicate metadata exists for stored file '{metadata.Id:N}'.");
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.DuplicateMetadata,
+                    path,
+                    "Несколько JSON-файлов содержат один и тот же идентификатор файла.",
+                    metadata.Id,
+                    metadata.EditionId));
+            }
         }
 
         return result;
+    }
+
+    private void InspectMetadataWithoutPayload(
+        IReadOnlyDictionary<Guid, StoredDocumentFile> metadataById,
+        List<DocumentStorageIssue> issues,
+        CancellationToken cancellationToken)
+    {
+        foreach (var metadata in metadataById.Values)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var expectedPath = TryGetExpectedContentPath(metadata);
+            if (expectedPath is null || !File.Exists(expectedPath))
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.MetadataWithoutPayload,
+                    expectedPath ?? _paths.MetadataDirectory,
+                    "JSON-метаданные существуют, но соответствующий физический файл не найден.",
+                    metadata.Id,
+                    metadata.EditionId));
+            }
+        }
+    }
+
+    private string? TryGetExpectedContentPath(StoredDocumentFile metadata)
+    {
+        try
+        {
+            var directory = _paths.GetEditionDirectory(metadata.Kind, metadata.EditionId);
+            return Path.Combine(directory, $"{metadata.Id:N}.bin");
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
+    private static bool TryParsePayloadPath(
+        string root,
+        string path,
+        out Guid editionId,
+        out Guid fileId)
+    {
+        editionId = Guid.Empty;
+        fileId = Guid.Empty;
+        var relative = Path.GetRelativePath(root, path);
+        var parts = relative.Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+
+        if (parts.Length != 2 ||
+            !Guid.TryParseExact(parts[0], "N", out editionId))
+            return false;
+
+        var fileName = parts[1];
+        if (!fileName.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out fileId);
     }
 
     private static async Task<(long Length, string Sha256)> CalculateFileFingerprintAsync(
