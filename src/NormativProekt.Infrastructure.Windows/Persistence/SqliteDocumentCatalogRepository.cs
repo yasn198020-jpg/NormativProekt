@@ -41,8 +41,8 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
                 INNER JOIN normative_documents d ON d.id = e.document_id
                 WHERE
                     ($pattern IS NULL OR
-                     d.designation COLLATE NOCASE LIKE $pattern ESCAPE '\\' OR
-                     d.title COLLATE NOCASE LIKE $pattern ESCAPE '\\')
+                     d.designation COLLATE NOCASE LIKE $pattern ESCAPE '\' OR
+                     d.title COLLATE NOCASE LIKE $pattern ESCAPE '\')
                 ORDER BY d.designation COLLATE NOCASE, e.published_on DESC, e.id
                 LIMIT $pageSize OFFSET $offset
             )
