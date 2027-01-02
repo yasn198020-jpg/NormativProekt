@@ -139,6 +139,13 @@ public sealed class WindowsSqliteDatabase
             "Downloaded candidate PDF artifacts",
             DocumentCandidateArtifactsSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            11,
+            "Manual candidate PDF inspection history",
+            DocumentCandidateInspectionsSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -191,6 +198,20 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string DocumentCandidateInspectionsSchema = """
+        CREATE TABLE document_candidate_inspections (
+            id TEXT NOT NULL PRIMARY KEY,
+            candidate_id TEXT NOT NULL,
+            artifact_id TEXT NOT NULL,
+            inspected_at_utc TEXT NOT NULL,
+            note TEXT NULL,
+            FOREIGN KEY(candidate_id) REFERENCES document_update_candidates(id) ON DELETE RESTRICT,
+            FOREIGN KEY(artifact_id) REFERENCES document_candidate_artifacts(id) ON DELETE RESTRICT
+        );
+        CREATE INDEX ix_document_candidate_inspections_candidate
+            ON document_candidate_inspections(candidate_id, inspected_at_utc DESC);
+        """;
 
     private const string DocumentCandidateArtifactsSchema = """
         CREATE TABLE document_candidate_artifacts (

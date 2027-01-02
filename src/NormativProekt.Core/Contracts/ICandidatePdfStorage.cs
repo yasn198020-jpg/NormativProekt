@@ -1,5 +1,6 @@
-namespace NormativProekt.Infrastructure.Windows.Storage;
+namespace NormativProekt.Core.Contracts;
 
+/// <summary>Storage for immutable downloaded publication candidates, separate from archived originals.</summary>
 public interface ICandidatePdfStorage
 {
     Task<string> StoreAsync(Guid candidateId, Guid artifactId, Stream content, CancellationToken cancellationToken = default);
