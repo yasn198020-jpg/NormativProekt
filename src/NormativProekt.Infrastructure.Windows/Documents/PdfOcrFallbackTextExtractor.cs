@@ -136,7 +136,7 @@ public sealed class PdfOcrFallbackTextExtractor : IPdfTextExtractor
 
         return new PdfTextExtractionResult(
             hasSelectableText ? PdfTextExtractionStatus.Succeeded : PdfTextExtractionStatus.Failed,
-            hasSelectableText ? textResult.PageTexts : Array.Empty<string>(),
+            hasSelectableText ? textResult.PageTexts : textResult.PageTexts.Select(_ => string.Empty).ToArray(),
             $"{textResult.Extractor}; Tesseract OCR",
             diagnostic,
             textResult.Metadata,
