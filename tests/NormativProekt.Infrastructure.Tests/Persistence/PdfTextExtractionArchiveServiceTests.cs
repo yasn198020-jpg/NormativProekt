@@ -84,6 +84,40 @@ public sealed class PdfTextExtractionArchiveServiceTests
     }
 
     [TestMethod]
+    public async Task ExtractAndStoreAsync_ReprocessingAppendsNewDerivedFilesAndHistory()
+    {
+        var original = await StoreAndRegisterOriginalAsync(CreatePdf("Repeated extraction"));
+        var service = CreateService();
+
+        var first = await service.ExtractAndStoreAsync(original.Id);
+        var second = await service.ExtractAndStoreAsync(original.Id);
+
+        Assert.AreEqual(PdfTextExtractionStatus.Succeeded, first.Extraction.Status);
+        Assert.AreEqual(PdfTextExtractionStatus.Succeeded, second.Extraction.Status);
+        Assert.IsNotNull(first.DerivedFile);
+        Assert.IsNotNull(second.DerivedFile);
+        Assert.AreNotEqual(first.DerivedFile.Id, second.DerivedFile.Id);
+        Assert.AreEqual(original.Id, first.OriginalFile.Id);
+        Assert.AreEqual(original.Id, second.OriginalFile.Id);
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(original.Id));
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(first.DerivedFile.Id));
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(second.DerivedFile.Id));
+
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*), COUNT(DISTINCT derived_file_id)
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId AND status = 1;
+            """;
+        command.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.IsTrue(await reader.ReadAsync());
+        Assert.AreEqual(2, reader.GetInt32(0));
+        Assert.AreEqual(2, reader.GetInt32(1));
+    }
+
+    [TestMethod]
     public async Task ExtractAndStoreAsync_RecordsNoTextLayerWithoutCreatingDerivedFile()
     {
         var original = await StoreAndRegisterOriginalAsync(CreatePdf(string.Empty));
