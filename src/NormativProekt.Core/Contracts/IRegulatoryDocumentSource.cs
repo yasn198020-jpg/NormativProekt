@@ -169,7 +169,7 @@ public sealed record RegulatoryDocumentDownload
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        if (fileName.IndexOfAny(['/', '\\\\']) >= 0 || fileName is "." or "..")
+        if (fileName.IndexOfAny(['/', '\\']) >= 0 || fileName is "." or "..")
         {
             throw new ArgumentException("File name must not contain a directory path.", nameof(fileName));
         }
