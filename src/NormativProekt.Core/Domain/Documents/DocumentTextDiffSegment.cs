@@ -18,13 +18,13 @@ public sealed class DocumentTextDiffSegment
         ArgumentNullException.ThrowIfNull(currentText);
 
         if (kind == DocumentTextDiffKind.Added &&
-            (originalStartLine is not null || originalText.Length != 0 || currentStartLine is null || currentText.Length == 0))
+            (originalStartLine is not null || originalText.Length != 0 || currentStartLine is null))
             throw new ArgumentException("An added fragment must contain only current text and its line number.");
         if (kind == DocumentTextDiffKind.Removed &&
-            (currentStartLine is not null || currentText.Length != 0 || originalStartLine is null || originalText.Length == 0))
+            (currentStartLine is not null || currentText.Length != 0 || originalStartLine is null))
             throw new ArgumentException("A removed fragment must contain only original text and its line number.");
         if (kind == DocumentTextDiffKind.Changed &&
-            (originalStartLine is null || currentStartLine is null || originalText.Length == 0 || currentText.Length == 0))
+            (originalStartLine is null || currentStartLine is null))
             throw new ArgumentException("A changed fragment must contain both original and current text.");
 
         Kind = kind;

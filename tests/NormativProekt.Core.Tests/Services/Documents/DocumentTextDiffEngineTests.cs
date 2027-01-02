@@ -54,6 +54,17 @@ public sealed class DocumentTextDiffEngineTests
     }
 
     [TestMethod]
+    public void Compare_PreservesChangesToBlankLines()
+    {
+        var result = DocumentTextDiffEngine.Compare("A\n\nB", "A\nC\nB");
+        Assert.IsTrue(result.Completed);
+        Assert.AreEqual(1, result.Segments.Count);
+        Assert.AreEqual(DocumentTextDiffKind.Changed, result.Segments[0].Kind);
+        Assert.AreEqual(string.Empty, result.Segments[0].OriginalText);
+        Assert.AreEqual("C", result.Segments[0].CurrentText);
+    }
+
+    [TestMethod]
     public void Compare_StopsBeforeAllocatingOversizedMatrix()
     {
         var result = DocumentTextDiffEngine.Compare("a\nb\nc\nd", "x\ny\nz\nw", maximumMatrixCells: 4);
