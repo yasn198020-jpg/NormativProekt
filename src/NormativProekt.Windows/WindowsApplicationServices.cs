@@ -19,6 +19,7 @@ public sealed class WindowsApplicationServices
         DocumentArchiveService documentArchive,
         PdfTextExtractionArchiveService pdfTextExtractionArchive,
         IDocumentCatalogRepository documentCatalog,
+        IDocumentUpdateCandidateRepository documentUpdateCandidates,
         WindowsDocumentStorageReconciliation documentStorageReconciliation,
         DocumentFileRecoveryService documentFileRecovery,
         WindowsApplicationLogger logger,
@@ -31,6 +32,7 @@ public sealed class WindowsApplicationServices
         DocumentArchive = documentArchive;
         PdfTextExtractionArchive = pdfTextExtractionArchive;
         DocumentCatalog = documentCatalog;
+        DocumentUpdateCandidates = documentUpdateCandidates;
         DocumentStorageReconciliation = documentStorageReconciliation;
         DocumentFileRecovery = documentFileRecovery;
         Logger = logger;
@@ -49,6 +51,8 @@ public sealed class WindowsApplicationServices
     public PdfTextExtractionArchiveService PdfTextExtractionArchive { get; }
 
     public IDocumentCatalogRepository DocumentCatalog { get; }
+
+    public IDocumentUpdateCandidateRepository DocumentUpdateCandidates { get; }
 
     public WindowsDocumentStorageReconciliation DocumentStorageReconciliation { get; }
 
@@ -77,6 +81,7 @@ public sealed class WindowsApplicationServices
                 new PdfToImageTesseractOcr()),
             new SqlitePdfTextExtractionRepository(database));
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
+        IDocumentUpdateCandidateRepository documentUpdateCandidates = new SqliteDocumentUpdateCandidateRepository(database);
         var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
         var documentFileRecovery = new DocumentFileRecoveryService(
             fileStorage, new SqliteDocumentFileRecoveryRepository(database));
@@ -100,6 +105,7 @@ public sealed class WindowsApplicationServices
             documentArchive,
             pdfTextExtractionArchive,
             documentCatalog,
+            documentUpdateCandidates,
             documentStorageReconciliation,
             documentFileRecovery,
             logger,
