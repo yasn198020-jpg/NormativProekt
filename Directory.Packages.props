@@ -7,5 +7,8 @@
     <PackageVersion Include="MSTest" Version="4.5.3" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
+    <PackageVersion Include="PDFtoImage" Version="6.1.0" />
+    <PackageVersion Include="TesseractOCR" Version="5.5.2" />
+    <PackageVersion Include="TesseractOCR.Languages.Russian" Version="1.0.0" />
   </ItemGroup>
 </Project>
