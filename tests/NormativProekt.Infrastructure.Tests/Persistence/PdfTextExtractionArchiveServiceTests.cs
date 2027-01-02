@@ -110,6 +110,34 @@ public sealed class PdfTextExtractionArchiveServiceTests
         Assert.AreEqual(original.Sha256, reader.GetString(4));
     }
 
+    [TestMethod]
+    public async Task ExtractAndStoreAsync_RecordsMalformedPdfFailureWithoutDerivedFile()
+    {
+        var original = await StoreAndRegisterOriginalAsync(Encoding.ASCII.GetBytes("not a PDF"));
+        var result = await CreateService().ExtractAndStoreAsync(original.Id);
+
+        Assert.AreEqual(PdfTextExtractionStatus.Failed, result.Extraction.Status);
+        Assert.IsNull(result.DerivedFile);
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(original.Id));
+
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT status, derived_file_id, page_count, character_count, diagnostic
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId;
+            """;
+        command.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.IsTrue(await reader.ReadAsync());
+        Assert.AreEqual(3, reader.GetInt32(0));
+        Assert.IsTrue(reader.IsDBNull(1));
+        Assert.AreEqual(0, reader.GetInt32(2));
+        Assert.AreEqual(0, reader.GetInt32(3));
+        Assert.IsFalse(reader.IsDBNull(4));
+        Assert.IsFalse(string.IsNullOrWhiteSpace(reader.GetString(4)));
+    }
+
     private PdfTextExtractionArchiveService CreateService() =>
         new(_storage, new PdfPigTextExtractor(), new SqlitePdfTextExtractionRepository(_database));
 
