@@ -1,3 +1,9 @@
+## 2027-01-02 — Завершён этап 4.8: автоматические тесты и полная сборка решения
+- Проверена существующая конфигурация: .NET SDK 10.0.405 закреплён в `global.json`; версии `Microsoft.NET.Test.Sdk` и `MSTest` централизованы; три тестовых проекта включены в `NormativProekt.sln` и запускаются в цикле DevBridge.
+- Последний подтверждённый прогон автоматических тестов: `NormativProekt.Core.Tests` — 136/136, `NormativProekt.Infrastructure.Tests` — 16/16, `NormativProekt.Modules.Parking.Tests` — доступных тестов нет; DevBridge build exit code 0.
+- Пользователь выполнил из `I:\\git\\NormativProekt` команду `dotnet build NormativProekt.sln --configuration Debug`. Успешно собраны все 7 проектов: `NormativProekt.Core`, `NormativProekt.Modules.Parking`, `NormativProekt.Infrastructure.Windows`, три тестовых проекта и `NormativProekt.Windows` (WPF, `net10.0-windows`). Итог: 0 предупреждений, 0 ошибок, 3,25 секунды.
+- Полная компиляция solution подтверждена. Запуск WPF-приложения и ручная проверка интерфейса этой сборкой не подтверждаются. Этап 4.8 отмечен выполненным в `PROJECT_PLAN.md`; изменения выполнены только в `work`, `main` не изменялась.
+
 ## 2027-01-02 — Начат этап 4.8: проверка автоматических тестов и сборки
 - Проверена существующая конфигурация: .NET SDK 10.0.405 закреплён в `global.json`; общие параметры сборки находятся в `Directory.Build.props`; версии `Microsoft.NET.Test.Sdk` 18.13.0, `MSTest` 4.5.3 и `Microsoft.Data.Sqlite` 10.0.16 централизованы в `Directory.Packages.props`.
 - Все три тестовых проекта включены в `NormativProekt.sln` и имеют `IsTestProject=true`, ссылки на проверяемые проекты и общие тестовые пакеты.
