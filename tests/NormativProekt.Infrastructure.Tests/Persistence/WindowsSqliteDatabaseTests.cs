@@ -111,6 +111,14 @@ public sealed class WindowsSqliteDatabaseTests
             },
             names);
 
+        await using var ocrColumnCommand = connection.CreateCommand();
+        ocrColumnCommand.CommandText = """
+            SELECT COUNT(*)
+            FROM pragma_table_info('document_text_extractions')
+            WHERE name = 'ocr_metadata_json';
+            """;
+        Assert.AreEqual(1, Convert.ToInt32(await ocrColumnCommand.ExecuteScalarAsync()));
+
         await using var migrationCommand = connection.CreateCommand();
         migrationCommand.CommandText =
             "SELECT COUNT(*) FROM schema_migrations WHERE version IN (1, 2, 3, 4);";
