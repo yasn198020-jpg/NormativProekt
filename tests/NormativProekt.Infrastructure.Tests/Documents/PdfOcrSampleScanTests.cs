@@ -53,9 +53,9 @@ public sealed class PdfOcrSampleScanTests
             using var titleFont = new SKFont(typeface, 76);
             using var headingFont = new SKFont(typeface, 64);
             using var bodyFont = new SKFont(typeface, 48);
-            canvas.DrawText("ТЕСТОВЫЙ ДОКУМЕНТ", 90, 300, titleFont, paint);
-            canvas.DrawText("Нормативные требования", 90, 430, headingFont, paint);
-            canvas.DrawText("Проверка распознавания русского текста.", 90, 540, bodyFont, paint);
+            canvas.DrawText("ТЕСТОВЫЙ ДОКУМЕНТ", 90, 300, SKTextAlign.Left, titleFont, paint);
+            canvas.DrawText("Нормативные требования", 90, 430, SKTextAlign.Left, headingFont, paint);
+            canvas.DrawText("Проверка распознавания русского текста.", 90, 540, SKTextAlign.Left, bodyFont, paint);
         }
 
         using var image = SKImage.FromBitmap(bitmap);
