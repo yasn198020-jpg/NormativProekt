@@ -72,7 +72,9 @@ public sealed class WindowsApplicationServices
         var documentArchive = new DocumentArchiveService(fileStorage, acquisitionRepository);
         var pdfTextExtractionArchive = new PdfTextExtractionArchiveService(
             fileStorage,
-            new PdfPigTextExtractor(),
+            new PdfOcrFallbackTextExtractor(
+                new PdfPigTextExtractor(),
+                new PdfToImageTesseractOcr()),
             new SqlitePdfTextExtractionRepository(database));
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
         var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
