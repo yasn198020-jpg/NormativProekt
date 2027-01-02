@@ -28,7 +28,8 @@ public sealed class PdfTextExtractionResult
         IReadOnlyList<string> pageTexts,
         string extractor,
         string? diagnostic = null,
-        PdfDocumentMetadata? metadata = null)
+        PdfDocumentMetadata? metadata = null,
+        PdfOcrMetadata? ocrMetadata = null)
     {
         ArgumentNullException.ThrowIfNull(pageTexts);
         ArgumentException.ThrowIfNullOrWhiteSpace(extractor);
@@ -44,6 +45,7 @@ public sealed class PdfTextExtractionResult
         Extractor = extractor.Trim();
         Diagnostic = string.IsNullOrWhiteSpace(diagnostic) ? null : diagnostic.Trim();
         Metadata = metadata;
+        OcrMetadata = ocrMetadata;
         Text = string.Join("\n\f\n", PageTexts);
         CharacterCount = Text.Length;
 
@@ -62,6 +64,7 @@ public sealed class PdfTextExtractionResult
     public string Extractor { get; }
     public string? Diagnostic { get; }
     public PdfDocumentMetadata? Metadata { get; }
+    public PdfOcrMetadata? OcrMetadata { get; }
 }
 
 public enum PdfTextExtractionStatus
