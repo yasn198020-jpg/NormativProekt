@@ -176,7 +176,7 @@ public sealed record RegulatoryDocumentDownload
 
         ArgumentException.ThrowIfNullOrWhiteSpace(mediaType);
 
-        if (contentLength < 0)
+        if (contentLength is < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(contentLength));
         }
