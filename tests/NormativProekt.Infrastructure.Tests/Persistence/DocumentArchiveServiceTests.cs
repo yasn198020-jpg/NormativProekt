@@ -136,6 +136,6 @@ public sealed class DocumentArchiveServiceTests
         await using var verifyCommand = verifyConnection.CreateCommand();
         verifyCommand.CommandText = "SELECT COUNT(*) FROM stored_document_files WHERE id = $fileId;";
         verifyCommand.Parameters.AddWithValue("$fileId", exception.StoredFile.Id.ToString("D"));
-        Assert.AreEqual(0, Convert.ToInt32(await verifyCommand.ExecuteScalar()));
+        Assert.AreEqual(0, Convert.ToInt32(await verifyCommand.ExecuteScalarAsync()));
     }
 }
