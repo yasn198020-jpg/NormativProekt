@@ -25,6 +25,7 @@ public sealed class WindowsApplicationServices
         IDocumentUpdateCandidateRepository documentUpdateCandidates,
         IDocumentCandidateArtifactRepository candidateArtifacts,
         ICandidatePdfStorage candidatePdfStorage,
+        IDocumentCandidateInspectionRepository candidateInspections,
         IDocumentUpdateCandidateReviewRepository documentUpdateCandidateReviews,
         DocumentUpdateCandidateReviewService documentUpdateCandidateReviewService,
         DocumentUpdateCandidateScanService documentUpdateCandidateScan,
@@ -47,6 +48,8 @@ public sealed class WindowsApplicationServices
         DocumentUpdateCandidates = documentUpdateCandidates;
         CandidateArtifacts = candidateArtifacts;
         CandidatePdfStorage = candidatePdfStorage;
+        CandidateInspections = candidateInspections;
+        CandidatePdfRenderer = new CandidatePdfPageRenderer();
         DocumentUpdateCandidateReviews = documentUpdateCandidateReviews;
         DocumentUpdateCandidateReview = documentUpdateCandidateReviewService;
         DocumentUpdateCandidateScan = documentUpdateCandidateScan;
@@ -78,6 +81,10 @@ public sealed class WindowsApplicationServices
     public IDocumentCandidateArtifactRepository CandidateArtifacts { get; }
 
     public ICandidatePdfStorage CandidatePdfStorage { get; }
+
+    public IDocumentCandidateInspectionRepository CandidateInspections { get; }
+
+    public CandidatePdfPageRenderer CandidatePdfRenderer { get; }
 
     public IDocumentUpdateCandidateReviewRepository DocumentUpdateCandidateReviews { get; }
 
@@ -125,6 +132,7 @@ public sealed class WindowsApplicationServices
         IDocumentUpdateCandidateRepository documentUpdateCandidates = candidateRepository;
         IDocumentCandidateArtifactRepository candidateArtifacts = new SqliteDocumentCandidateArtifactRepository(database);
         ICandidatePdfStorage candidatePdfStorage = new WindowsCandidatePdfStorage(storagePaths);
+        IDocumentCandidateInspectionRepository candidateInspections = new SqliteDocumentCandidateInspectionRepository(database);
         IDocumentUpdateCandidateReviewRepository documentUpdateCandidateReviews = candidateRepository;
         IDocumentUpdateContentCheckRepository documentUpdateContentChecks = new SqliteDocumentUpdateContentCheckRepository(database);
         IDocumentUpdateTextComparisonRepository documentUpdateTextComparisons = new SqliteDocumentUpdateTextComparisonRepository(database);
