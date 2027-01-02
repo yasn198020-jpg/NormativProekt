@@ -75,6 +75,8 @@ public sealed class DocumentUpdateContentCheckService
             }
         }
 
+        Guid? artifactId = null;
+        var artifactCataloged = false;
         RegulatoryDocumentDownload download;
         try
         {
@@ -82,14 +84,10 @@ public sealed class DocumentUpdateContentCheckService
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            if (artifactId is { } pendingId && !artifactCataloged)
-                await _candidateStorage!.DeleteUnregisteredAsync(candidate.Id, pendingId, CancellationToken.None);
             throw;
         }
         catch (Exception exception)
         {
-            if (artifactId is { } pendingId && !artifactCataloged)
-                await _candidateStorage!.DeleteUnregisteredAsync(candidate.Id, pendingId, cancellationToken);
             var failed = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
                 DocumentUpdateContentCheckStatus.DownloadFailed,
                 baselineEditionId: baselineEntry?.Edition.Id, baselineFileId: baselineFile?.Id,
@@ -101,8 +99,6 @@ public sealed class DocumentUpdateContentCheckService
 
         long length;
         string sha256;
-        Guid? artifactId = null;
-        var artifactCataloged = false;
         try
         {
             if (_artifacts is not null && _candidateStorage is not null)
@@ -125,7 +121,7 @@ public sealed class DocumentUpdateContentCheckService
                 if (download.SourceUri is null || download.Transport is null)
                     throw new InvalidDataException("The source connector did not provide acquisition URI and transport provenance.");
                 var artifact = new DocumentCandidateArtifact(candidate.Id, checkedAt, download.FileName,
-                    download.MediaType, length, sha256, download.SourceUri, download.Transport, newArtifactId);
+                    download.MediaType, length, sha256, download.SourceUri, download.Transport!.Value, newArtifactId);
                 await _artifacts.AddAsync(artifact, cancellationToken);
                 artifactCataloged = true;
             }
@@ -135,9 +131,16 @@ public sealed class DocumentUpdateContentCheckService
                     (length, sha256) = await CalculateHashAsync(download.Content, cancellationToken);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (artifactId is { } pendingId && !artifactCataloged)
+                await _candidateStorage!.DeleteUnregisteredAsync(candidate.Id, pendingId, CancellationToken.None);
+            throw;
+        }
         catch (Exception exception)
         {
+            if (artifactId is { } pendingId && !artifactCataloged)
+                await _candidateStorage!.DeleteUnregisteredAsync(candidate.Id, pendingId, CancellationToken.None);
             var failed = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
                 DocumentUpdateContentCheckStatus.DownloadFailed,
                 baselineEditionId: baselineEntry?.Edition.Id, baselineFileId: baselineFile?.Id,
