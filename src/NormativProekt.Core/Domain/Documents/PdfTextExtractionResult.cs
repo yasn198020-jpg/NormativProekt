@@ -48,8 +48,9 @@ public sealed class PdfTextExtractionResult
         ValidateOcrMetadata(ocrMetadata, PageCount);
         OcrMetadata = ocrMetadata;
         Text = string.Join("\n\f\n", PageTexts);
-        // Count extracted content only; page-boundary separators are formatting, not PDF characters.
-        CharacterCount = PageTexts.Sum(page => page.Length);
+        // Preserve the full extracted-text length (including page separators) when text exists,
+        // but do not count separators as characters when every page is empty or whitespace.
+        CharacterCount = string.IsNullOrWhiteSpace(Text) ? 0 : Text.Length;
 
         if (status == PdfTextExtractionStatus.Succeeded && string.IsNullOrWhiteSpace(Text))
             throw new ArgumentException("A successful extraction must contain text.", nameof(pageTexts));
