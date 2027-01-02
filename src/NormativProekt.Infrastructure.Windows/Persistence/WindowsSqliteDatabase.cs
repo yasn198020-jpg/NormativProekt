@@ -132,6 +132,13 @@ public sealed class WindowsSqliteDatabase
             "Manual publication-to-edition review decisions",
             DocumentUpdateCandidateReviewsSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            10,
+            "Downloaded candidate PDF artifacts",
+            DocumentCandidateArtifactsSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -184,6 +191,25 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string DocumentCandidateArtifactsSchema = """
+        CREATE TABLE document_candidate_artifacts (
+            id TEXT NOT NULL PRIMARY KEY,
+            candidate_id TEXT NOT NULL,
+            created_at_utc TEXT NOT NULL,
+            original_file_name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            length INTEGER NOT NULL CHECK (length >= 0),
+            sha256 TEXT NOT NULL CHECK (
+                length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
+            source_uri TEXT NOT NULL,
+            transport INTEGER NOT NULL CHECK (transport IN (1, 2)),
+            FOREIGN KEY (candidate_id) REFERENCES document_update_candidates(id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT
+        );
+        CREATE INDEX ix_document_candidate_artifacts_candidate
+            ON document_candidate_artifacts(candidate_id, created_at_utc DESC);
+        """;
 
     private const string DocumentUpdateCandidateReviewsSchema = """
         CREATE TABLE document_update_candidate_reviews (

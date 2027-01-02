@@ -23,6 +23,8 @@ public sealed class WindowsApplicationServices
         PdfTextExtractionArchiveService pdfTextExtractionArchive,
         IDocumentCatalogRepository documentCatalog,
         IDocumentUpdateCandidateRepository documentUpdateCandidates,
+        IDocumentCandidateArtifactRepository candidateArtifacts,
+        ICandidatePdfStorage candidatePdfStorage,
         IDocumentUpdateCandidateReviewRepository documentUpdateCandidateReviews,
         DocumentUpdateCandidateReviewService documentUpdateCandidateReviewService,
         DocumentUpdateCandidateScanService documentUpdateCandidateScan,
@@ -43,6 +45,8 @@ public sealed class WindowsApplicationServices
         PdfTextExtractionArchive = pdfTextExtractionArchive;
         DocumentCatalog = documentCatalog;
         DocumentUpdateCandidates = documentUpdateCandidates;
+        CandidateArtifacts = candidateArtifacts;
+        CandidatePdfStorage = candidatePdfStorage;
         DocumentUpdateCandidateReviews = documentUpdateCandidateReviews;
         DocumentUpdateCandidateReview = documentUpdateCandidateReviewService;
         DocumentUpdateCandidateScan = documentUpdateCandidateScan;
@@ -70,6 +74,10 @@ public sealed class WindowsApplicationServices
     public IDocumentCatalogRepository DocumentCatalog { get; }
 
     public IDocumentUpdateCandidateRepository DocumentUpdateCandidates { get; }
+
+    public IDocumentCandidateArtifactRepository CandidateArtifacts { get; }
+
+    public ICandidatePdfStorage CandidatePdfStorage { get; }
 
     public IDocumentUpdateCandidateReviewRepository DocumentUpdateCandidateReviews { get; }
 
@@ -115,6 +123,8 @@ public sealed class WindowsApplicationServices
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
         var candidateRepository = new SqliteDocumentUpdateCandidateRepository(database);
         IDocumentUpdateCandidateRepository documentUpdateCandidates = candidateRepository;
+        IDocumentCandidateArtifactRepository candidateArtifacts = new SqliteDocumentCandidateArtifactRepository(database);
+        ICandidatePdfStorage candidatePdfStorage = new WindowsCandidatePdfStorage(storagePaths);
         IDocumentUpdateCandidateReviewRepository documentUpdateCandidateReviews = candidateRepository;
         IDocumentUpdateContentCheckRepository documentUpdateContentChecks = new SqliteDocumentUpdateContentCheckRepository(database);
         IDocumentUpdateTextComparisonRepository documentUpdateTextComparisons = new SqliteDocumentUpdateTextComparisonRepository(database);
@@ -152,6 +162,8 @@ public sealed class WindowsApplicationServices
             pdfTextExtractionArchive,
             documentCatalog,
             documentUpdateCandidates,
+            candidateArtifacts,
+            candidatePdfStorage,
             documentUpdateCandidateReviews,
             documentUpdateCandidateReview,
             documentUpdateCandidateScan,
