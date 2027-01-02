@@ -85,34 +85,50 @@ public sealed class DocumentUpdateContentCheckService
             return failed;
         }
 
-        await using (download.Content)
+        long length;
+        string sha256;
+        try
         {
-            var (length, sha256) = await CalculateHashAsync(download.Content, cancellationToken);
-            if (download.ContentLength is not null && download.ContentLength.Value != length)
-            {
-                var invalid = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
-                    DocumentUpdateContentCheckStatus.InvalidDownload, length, sha256,
-                    baselineEntry?.Edition.Id, baselineFile?.Id, baselineFile?.Length, baselineFile?.Sha256,
-                    download.SourceUri, download.Transport,
-                    "Downloaded byte length does not match the provider-declared content length.");
-                await _checks.AddAsync(invalid, cancellationToken);
-                return invalid;
-            }
-
-            var status = baselineStatus ?? (baselineFile is null
-                ? DocumentUpdateContentCheckStatus.DownloadedWithoutBaseline
-                : length == baselineFile.Length && string.Equals(sha256, baselineFile.Sha256, StringComparison.Ordinal)
-                    ? DocumentUpdateContentCheckStatus.IdenticalToArchivedOriginal
-                    : DocumentUpdateContentCheckStatus.DifferentFromArchivedOriginal);
-            var result = new DocumentUpdateContentCheck(candidate.Id, checkedAt, status, length, sha256,
-                baselineEntry?.Edition.Id, baselineFile?.Id, baselineFile?.Length, baselineFile?.Sha256,
-                download.SourceUri, download.Transport, baselineDiagnostic ??
-                (status == DocumentUpdateContentCheckStatus.BaselineUnavailable
-                    ? "No unambiguous archived original is available; downloaded bytes were fingerprinted only."
-                    : null));
-            await _checks.AddAsync(result, cancellationToken);
-            return result;
+            await using (download.Content)
+                (length, sha256) = await CalculateHashAsync(download.Content, cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception)
+        {
+            var failed = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
+                DocumentUpdateContentCheckStatus.DownloadFailed,
+                baselineEditionId: baselineEntry?.Edition.Id, baselineFileId: baselineFile?.Id,
+                baselineLength: baselineFile?.Length, baselineSha256: baselineFile?.Sha256,
+                acquisitionUri: download.SourceUri, transport: download.Transport,
+                diagnostic: $"Downloaded stream could not be read: {exception.GetType().Name}: {exception.Message}");
+            await _checks.AddAsync(failed, cancellationToken);
+            return failed;
+        }
+
+        if (download.ContentLength is not null && download.ContentLength.Value != length)
+        {
+            var invalid = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
+                DocumentUpdateContentCheckStatus.InvalidDownload, length, sha256,
+                baselineEntry?.Edition.Id, baselineFile?.Id, baselineFile?.Length, baselineFile?.Sha256,
+                download.SourceUri, download.Transport,
+                "Downloaded byte length does not match the provider-declared content length.");
+            await _checks.AddAsync(invalid, cancellationToken);
+            return invalid;
+        }
+
+        var status = baselineStatus ?? (baselineFile is null
+            ? DocumentUpdateContentCheckStatus.DownloadedWithoutBaseline
+            : length == baselineFile.Length && string.Equals(sha256, baselineFile.Sha256, StringComparison.Ordinal)
+                ? DocumentUpdateContentCheckStatus.IdenticalToArchivedOriginal
+                : DocumentUpdateContentCheckStatus.DifferentFromArchivedOriginal);
+        var result = new DocumentUpdateContentCheck(candidate.Id, checkedAt, status, length, sha256,
+            baselineEntry?.Edition.Id, baselineFile?.Id, baselineFile?.Length, baselineFile?.Sha256,
+            download.SourceUri, download.Transport, baselineDiagnostic ??
+            (status == DocumentUpdateContentCheckStatus.BaselineUnavailable
+                ? "No unambiguous archived original is available; downloaded bytes were fingerprinted only."
+                : null));
+        await _checks.AddAsync(result, cancellationToken);
+        return result;
     }
 
     private async Task<DocumentCatalogEntry?> FindEditionAsync(Guid editionId, CancellationToken cancellationToken)

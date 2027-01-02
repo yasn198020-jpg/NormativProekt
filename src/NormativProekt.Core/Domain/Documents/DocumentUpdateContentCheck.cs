@@ -72,6 +72,7 @@ public sealed class DocumentUpdateContentCheck
     public Uri? AcquisitionUri { get; }
     public DocumentAcquisitionTransport? Transport { get; }
     public string? Diagnostic { get; }
+    public bool RequiresManualVerification => Transport == DocumentAcquisitionTransport.Http;
 }
 
 public enum DocumentUpdateContentCheckStatus
