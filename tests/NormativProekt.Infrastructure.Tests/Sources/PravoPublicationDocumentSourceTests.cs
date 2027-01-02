@@ -179,6 +179,91 @@ public sealed class PravoPublicationDocumentSourceTests
     }
 
     [TestMethod]
+    public async Task SearchAsync_FallsBackToHttpAfterHttpsTransportFailure()
+    {
+        var schemes = new List<string>();
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            schemes.Add(request.RequestUri!.Scheme);
+            if (request.RequestUri.Scheme == Uri.UriSchemeHttps)
+                throw new HttpRequestException("Simulated TLS handshake failure.");
+
+            return JsonResponse("""
+                {
+                  "items": [
+                    { "eoNumber": "0001202606250037", "complexName": "Найденный акт", "number": "1" }
+                  ],
+                  "itemsTotalCount": 1,
+                  "itemsPerPage": 10,
+                  "currentPage": 1,
+                  "pagesTotalCount": 1
+                }
+                """);
+        });
+
+        using var client = new HttpClient(handler);
+        var source = new PravoPublicationDocumentSource(client);
+        var result = await source.SearchAsync(new RegulatoryDocumentSearchRequest("акт", 1));
+
+        Assert.AreEqual("Найденный акт", result.Items.Single().Title);
+        CollectionAssert.AreEqual(new[] { "https", "http" }, schemes);
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_DoesNotFallbackForForbiddenHttpStatus()
+    {
+        var callCount = 0;
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            callCount++;
+            return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        });
+
+        using var client = new HttpClient(handler);
+        var source = new PravoPublicationDocumentSource(client);
+        await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
+            source.SearchAsync(new RegulatoryDocumentSearchRequest("акт", 1)));
+
+        Assert.AreEqual(1, callCount);
+    }
+
+    [TestMethod]
+    public async Task DownloadAsync_UsesHttpFallbackAndMarksUnprotectedOriginal()
+    {
+        var requests = new List<string>();
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            var uri = request.RequestUri!;
+            requests.Add($"{uri.Scheme}:{uri.AbsolutePath}");
+            if (uri.Scheme == Uri.UriSchemeHttps)
+                throw new HttpRequestException("Simulated TLS handshake failure.");
+
+            if (uri.AbsolutePath == "/api/Document")
+                return JsonResponse("""{ "pdfFileLength": 8 }""");
+
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent("%PDF-1.7"u8.ToArray())
+            };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            return response;
+        });
+
+        using var client = new HttpClient(handler);
+        var source = new PravoPublicationDocumentSource(client);
+        var download = await source.DownloadAsync(
+            new RegulatoryDocumentReference(source.Info.Code, PublicationNumber));
+
+        Assert.AreEqual(DocumentAcquisitionTransport.Http, download.Transport);
+        Assert.AreEqual("http", download.SourceUri!.Scheme);
+        Assert.IsTrue(download.RequiresManualVerification);
+        CollectionAssert.AreEqual(
+            new[] { "https:/api/Document", "http:/api/Document", "https:/File/Pdf", "http:/File/Pdf" },
+            requests);
+        await download.Content.DisposeAsync();
+    }
+
+    [TestMethod]
     public async Task DownloadAsync_RejectsReferenceFromAnotherSourceWithoutHttp()
     {
         using var client = new HttpClient(new StubHttpMessageHandler(_ =>

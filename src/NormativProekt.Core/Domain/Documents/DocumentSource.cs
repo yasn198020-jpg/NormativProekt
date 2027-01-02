@@ -14,7 +14,9 @@ public sealed class DocumentSource
         DateTimeOffset retrievedAt,
         string? contentSha256 = null,
         SourceVerificationStatus verificationStatus = SourceVerificationStatus.PendingReview,
-        Guid? id = null)
+        Guid? id = null,
+        Uri? acquisitionUri = null,
+        DocumentAcquisitionTransport? transport = null)
     {
         if (editionId == Guid.Empty)
         {
@@ -54,11 +56,38 @@ public sealed class DocumentSource
             ContentSha256 = contentSha256.ToLowerInvariant();
         }
 
+        if ((acquisitionUri is null) != (transport is null))
+        {
+            throw new ArgumentException("Acquisition URI and transport must be provided together.");
+        }
+
+        if (acquisitionUri is not null)
+        {
+            if (!acquisitionUri.IsAbsoluteUri)
+            {
+                throw new ArgumentException("Acquisition URI must be absolute.", nameof(acquisitionUri));
+            }
+
+            var expectedScheme = transport switch
+            {
+                DocumentAcquisitionTransport.Https => Uri.UriSchemeHttps,
+                DocumentAcquisitionTransport.Http => Uri.UriSchemeHttp,
+                _ => throw new ArgumentOutOfRangeException(nameof(transport))
+            };
+
+            if (!string.Equals(acquisitionUri.Scheme, expectedScheme, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("The acquisition transport does not match the acquisition URI scheme.", nameof(transport));
+            }
+        }
+
         EditionId = editionId;
         Locator = locator.Trim();
         SourceType = sourceType;
         RetrievedAtUtc = retrievedAt.ToUniversalTime();
         VerificationStatus = verificationStatus;
+        AcquisitionUri = acquisitionUri;
+        Transport = transport;
     }
 
     public Guid Id { get; }
@@ -74,6 +103,21 @@ public sealed class DocumentSource
     public string? ContentSha256 { get; }
 
     public SourceVerificationStatus VerificationStatus { get; }
+
+    public Uri? AcquisitionUri { get; }
+
+    public DocumentAcquisitionTransport? Transport { get; }
+
+    public bool IsUnprotectedTransport => Transport == DocumentAcquisitionTransport.Http;
+
+    public bool RequiresManualVerification =>
+        IsUnprotectedTransport && VerificationStatus != SourceVerificationStatus.Verified;
+}
+
+public enum DocumentAcquisitionTransport
+{
+    Http = 1,
+    Https = 2
 }
 
 public enum DocumentSourceType

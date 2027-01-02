@@ -39,6 +39,38 @@ public sealed class DocumentSourceTests
     }
 
     [TestMethod]
+    public void HttpSourceRequiresManualVerificationUntilExplicitlyVerified()
+    {
+        var source = new DocumentSource(
+            Guid.NewGuid(),
+            "http://publication.pravo.gov.ru/File/Pdf",
+            DocumentSourceType.Official,
+            DateTimeOffset.UtcNow,
+            acquisitionUri: new Uri("http://publication.pravo.gov.ru/File/Pdf"),
+            transport: DocumentAcquisitionTransport.Http);
+
+        Assert.IsTrue(source.IsUnprotectedTransport);
+        Assert.IsTrue(source.RequiresManualVerification);
+        Assert.AreEqual(SourceVerificationStatus.PendingReview, source.VerificationStatus);
+    }
+
+    [TestMethod]
+    public void VerifiedHttpSourceRetainsUnprotectedTransportEvidence()
+    {
+        var source = new DocumentSource(
+            Guid.NewGuid(),
+            "http://publication.pravo.gov.ru/File/Pdf",
+            DocumentSourceType.Official,
+            DateTimeOffset.UtcNow,
+            verificationStatus: SourceVerificationStatus.Verified,
+            acquisitionUri: new Uri("http://publication.pravo.gov.ru/File/Pdf"),
+            transport: DocumentAcquisitionTransport.Http);
+
+        Assert.IsTrue(source.IsUnprotectedTransport);
+        Assert.IsFalse(source.RequiresManualVerification);
+    }
+
+    [TestMethod]
     public void Constructor_RejectsInvalidSha256()
     {
         Assert.ThrowsExactly<ArgumentException>(() =>

@@ -131,6 +131,31 @@ public sealed class RegulatoryDocumentSourceContractTests
     }
 
     [TestMethod]
+    public void Download_RecordsHttpTransportAndRequiresManualVerification()
+    {
+        using var stream = new MemoryStream([1]);
+        var download = new RegulatoryDocumentDownload(
+            stream, "document.pdf", "application/pdf", 1,
+            new Uri("http://publication.pravo.gov.ru/File/Pdf"),
+            DocumentAcquisitionTransport.Http);
+
+        Assert.AreEqual(DocumentAcquisitionTransport.Http, download.Transport);
+        Assert.AreEqual("http", download.SourceUri!.Scheme);
+        Assert.IsTrue(download.RequiresManualVerification);
+    }
+
+    [TestMethod]
+    public void Download_RejectsTransportThatDoesNotMatchSourceUri()
+    {
+        using var stream = new MemoryStream([1]);
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            new RegulatoryDocumentDownload(
+                stream, "document.pdf", "application/pdf", 1,
+                new Uri("http://example.test/document"),
+                DocumentAcquisitionTransport.Https));
+    }
+
+    [TestMethod]
     public void Download_RejectsInvalidStreamOrMetadata()
     {
         using var unreadable = new MemoryStream([1, 2, 3]);

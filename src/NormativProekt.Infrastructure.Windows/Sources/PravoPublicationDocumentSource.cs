@@ -126,12 +126,14 @@ public sealed class PravoPublicationDocumentSource : IRegulatoryDocumentSource
         var pdfUri = new Uri(
             BaseUri,
             $"File/Pdf?eoNumber={Uri.EscapeDataString(eoNumber)}");
-        using var request = new HttpRequestMessage(HttpMethod.Get, pdfUri);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
-
-        var response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
+        var response = await SendWithFallbackAsync(
+            pdfUri,
+            uri =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
+                return request;
+            },
             cancellationToken);
 
         try
@@ -149,12 +151,15 @@ public sealed class PravoPublicationDocumentSource : IRegulatoryDocumentSource
             var content = await response.Content.ReadAsStreamAsync(cancellationToken);
             var ownedContent = new ResponseOwnedStream(content, response);
             var contentLength = response.Content.Headers.ContentLength ?? expectedPdfLength.Value;
+            var sourceUri = response.RequestMessage?.RequestUri ?? pdfUri;
 
             return new RegulatoryDocumentDownload(
                 ownedContent,
                 $"{eoNumber}.pdf",
                 mediaType ?? "application/pdf",
-                contentLength);
+                contentLength,
+                sourceUri,
+                GetTransport(sourceUri));
         }
         catch
         {
@@ -165,12 +170,14 @@ public sealed class PravoPublicationDocumentSource : IRegulatoryDocumentSource
 
     private async Task<JsonElement> GetJsonAsync(Uri uri, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using var response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
+        using var response = await SendWithFallbackAsync(
+            uri,
+            requestUri =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                return request;
+            },
             cancellationToken);
         response.EnsureSuccessStatusCode();
 
@@ -181,6 +188,82 @@ public sealed class PravoPublicationDocumentSource : IRegulatoryDocumentSource
 
         return document.RootElement.Clone();
     }
+
+    private async Task<HttpResponseMessage> SendWithFallbackAsync(
+        Uri secureUri,
+        Func<Uri, HttpRequestMessage> requestFactory,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await SendAndValidateAsync(secureUri, secureUri, requestFactory, cancellationToken);
+        }
+        catch (HttpRequestException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HTTP status errors are checked by the caller and do not enter this fallback.
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A timeout may use TaskCanceledException; caller cancellation is never retried.
+        }
+        catch (IOException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Transport-level I/O failure before response headers.
+        }
+
+        var insecureUri = new UriBuilder(secureUri)
+        {
+            Scheme = Uri.UriSchemeHttp,
+            Port = -1
+        }.Uri;
+
+        return await SendAndValidateAsync(insecureUri, insecureUri, requestFactory, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendAndValidateAsync(
+        Uri requestUri,
+        Uri originalUri,
+        Func<Uri, HttpRequestMessage> requestFactory,
+        CancellationToken cancellationToken)
+    {
+        using var request = requestFactory(requestUri);
+        var response = await _httpClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
+        try
+        {
+            var finalUri = response.RequestMessage?.RequestUri ?? requestUri;
+            if (!string.Equals(finalUri.Host, BaseUri.Host, StringComparison.OrdinalIgnoreCase) ||
+                !finalUri.IsDefaultPort ||
+                !string.IsNullOrEmpty(finalUri.UserInfo) ||
+                (finalUri.Scheme != Uri.UriSchemeHttps && finalUri.Scheme != Uri.UriSchemeHttp))
+            {
+                throw new InvalidDataException("The portal redirected the request outside its approved origin.");
+            }
+
+            if (originalUri.Scheme == Uri.UriSchemeHttps && finalUri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new InvalidDataException("The portal attempted an automatic HTTPS-to-HTTP downgrade.");
+            }
+
+            return response;
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
+    private static DocumentAcquisitionTransport GetTransport(Uri uri) =>
+        uri.Scheme switch
+        {
+            Uri.UriSchemeHttps => DocumentAcquisitionTransport.Https,
+            Uri.UriSchemeHttp => DocumentAcquisitionTransport.Http,
+            _ => throw new InvalidDataException("The portal returned an unsupported transport scheme.")
+        };
 
     private static int CalculateTotalPages(
         JsonElement payload,

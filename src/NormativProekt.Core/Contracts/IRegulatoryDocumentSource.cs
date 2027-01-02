@@ -160,7 +160,9 @@ public sealed record RegulatoryDocumentDownload
         Stream content,
         string fileName,
         string mediaType,
-        long? contentLength = null)
+        long? contentLength = null,
+        Uri? sourceUri = null,
+        DocumentAcquisitionTransport? transport = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (!content.CanRead)
@@ -181,10 +183,37 @@ public sealed record RegulatoryDocumentDownload
             throw new ArgumentOutOfRangeException(nameof(contentLength));
         }
 
+        if ((sourceUri is null) != (transport is null))
+        {
+            throw new ArgumentException("Source URI and acquisition transport must be provided together.");
+        }
+
+        if (sourceUri is not null)
+        {
+            if (!sourceUri.IsAbsoluteUri)
+            {
+                throw new ArgumentException("Source URI must be absolute.", nameof(sourceUri));
+            }
+
+            var expectedScheme = transport switch
+            {
+                DocumentAcquisitionTransport.Https => Uri.UriSchemeHttps,
+                DocumentAcquisitionTransport.Http => Uri.UriSchemeHttp,
+                _ => throw new ArgumentOutOfRangeException(nameof(transport))
+            };
+
+            if (!string.Equals(sourceUri.Scheme, expectedScheme, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("The acquisition transport does not match the source URI scheme.", nameof(transport));
+            }
+        }
+
         Content = content;
         FileName = fileName.Trim();
         MediaType = mediaType.Trim();
         ContentLength = contentLength;
+        SourceUri = sourceUri;
+        Transport = transport;
     }
 
     public Stream Content { get; }
@@ -194,6 +223,12 @@ public sealed record RegulatoryDocumentDownload
     public string MediaType { get; }
 
     public long? ContentLength { get; }
+
+    public Uri? SourceUri { get; }
+
+    public DocumentAcquisitionTransport? Transport { get; }
+
+    public bool RequiresManualVerification => Transport == DocumentAcquisitionTransport.Http;
 }
 
 /// <summary>
