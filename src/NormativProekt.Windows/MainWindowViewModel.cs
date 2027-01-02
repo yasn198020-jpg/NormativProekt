@@ -204,6 +204,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             var result = await _services.DocumentUpdateContentCheck.CheckAsync(candidate);
             LastContentCheck = FormatContentCheck(result);
             await LoadHistoryAsync(candidateId);
+            await LoadCandidateArtifactsAsync(candidateId);
             StatusMessage = result.RequiresManualVerification
                 ? "Проверка завершена через HTTP. Результат требует ручной проверки источника и документа."
                 : "Проверка содержимого завершена. Это не подтверждает юридическую силу публикации.";
@@ -285,6 +286,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         if (candidate is null)
         {
             HistoryItems.Clear();
+            CandidateArtifacts.Clear();
+            SelectedArtifact = null;
             DiffItems.Clear();
             LastContentCheck = "Проверка содержимого ещё не выполнялась.";
             LastComparison = "Сравнение текста ещё не выполнялось.";
