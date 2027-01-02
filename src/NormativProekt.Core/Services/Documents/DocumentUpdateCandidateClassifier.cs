@@ -5,9 +5,9 @@ namespace NormativProekt.Core.Services.Documents;
 
 /// <summary>
 /// Classifies a discovered publication against the local catalog without modifying it.
-/// A matching designation produces a review suggestion only. Titles are never used as
-/// identity keys. Exact provider matching is deferred until provider codes are persisted
-/// with document-source provenance; a locator by itself is not globally unique.
+/// An exact provider-code plus locator match identifies an already archived publication.
+/// Otherwise, a matching designation produces a non-binding edition suggestion. Titles
+/// are never used as identity keys; ambiguous matches remain review candidates.
 /// </summary>
 public static class DocumentUpdateCandidateClassifier
 {
