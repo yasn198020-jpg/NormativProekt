@@ -375,6 +375,35 @@ public sealed class WindowsFileStorageTests
     }
 
     [TestMethod]
+    public async Task Reconciliation_ReportsMismatchBetweenSqliteAndJsonMetadata()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var editionId = Guid.NewGuid();
+        await SeedEditionAsync(database, editionId);
+        var storage = CreateStorage();
+        var stored = await storage.StoreOriginalAsync(
+            editionId, "metadata-mismatch.pdf", "application/pdf", new MemoryStream([3, 5, 7]));
+        await InsertCatalogedFileAsync(database, stored);
+
+        await using (var connection = await database.OpenConnectionAsync())
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText =
+                "UPDATE stored_document_files SET sha256 = $sha256 WHERE id = $id;";
+            command.Parameters.AddWithValue("$sha256", new string('f', 64));
+            command.Parameters.AddWithValue("$id", stored.Id.ToString("D"));
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var report = await new WindowsDocumentStorageReconciliation(_paths, database).InspectAsync();
+
+        Assert.IsTrue(report.Issues.Any(issue =>
+            issue.Kind == DocumentStorageIssueKind.CatalogMetadataMismatch &&
+            issue.FileId == stored.Id));
+    }
+
+    [TestMethod]
     public async Task Reconciliation_ReportsIntegrityMismatchForCatalogedPayload()
     {
         var database = new WindowsSqliteDatabase(_paths);
