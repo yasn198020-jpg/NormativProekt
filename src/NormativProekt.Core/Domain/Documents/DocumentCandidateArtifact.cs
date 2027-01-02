@@ -20,6 +20,9 @@ public sealed class DocumentCandidateArtifact
         if (!sourceUri.IsAbsoluteUri || sourceUri.Scheme is not ("http" or "https"))
             throw new ArgumentException("Source URI must be an absolute HTTP(S) URI.", nameof(sourceUri));
         if (!Enum.IsDefined(transport)) throw new ArgumentOutOfRangeException(nameof(transport));
+        var expectedScheme = transport == DocumentAcquisitionTransport.Https ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
+        if (!string.Equals(sourceUri.Scheme, expectedScheme, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Source URI scheme does not match acquisition transport.", nameof(sourceUri));
         if (id == Guid.Empty) throw new ArgumentException("Artifact identifier cannot be empty.", nameof(id));
 
         Id = id ?? Guid.NewGuid();
