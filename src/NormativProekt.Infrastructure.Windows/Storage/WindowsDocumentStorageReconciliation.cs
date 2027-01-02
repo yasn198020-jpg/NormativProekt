@@ -246,6 +246,7 @@ public sealed class WindowsDocumentStorageReconciliation
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<Guid, StoredDocumentFile>();
+        var seenMetadataIds = new HashSet<Guid>();
         if (!Directory.Exists(_paths.MetadataDirectory))
             return result;
 
@@ -318,6 +319,19 @@ public sealed class WindowsDocumentStorageReconciliation
                     hasFileNameId ? fileNameId : null));
                 if (hasFileNameId)
                     unusableMetadataIds.Add(fileNameId);
+                continue;
+            }
+
+            if (!seenMetadataIds.Add(metadata.Id))
+            {
+                issues.Add(new DocumentStorageIssue(
+                    DocumentStorageIssueKind.DuplicateMetadata,
+                    path,
+                    "Несколько JSON-файлов содержат один и тот же идентификатор файла.",
+                    metadata.Id,
+                    metadata.EditionId));
+                result.Remove(metadata.Id);
+                unusableMetadataIds.Add(metadata.Id);
                 continue;
             }
 
