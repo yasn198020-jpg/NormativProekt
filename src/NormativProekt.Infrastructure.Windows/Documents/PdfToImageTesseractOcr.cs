@@ -1,4 +1,5 @@
 using PDFtoImage;
+using System.Runtime.Versioning;
 using SkiaSharp;
 using TesseractOCR;
 using TesseractOCR.Enums;
@@ -12,6 +13,7 @@ namespace NormativProekt.Infrastructure.Windows.Documents;
 /// Renders only requested PDF pages with PDFium and recognizes them offline with
 /// Tesseract LSTM. A single engine instance is reused for the whole page batch.
 /// </summary>
+[SupportedOSPlatform("windows")]
 public sealed class PdfToImageTesseractOcr : IPdfPageOcr
 {
     public const string EngineName = "Tesseract OCR";
