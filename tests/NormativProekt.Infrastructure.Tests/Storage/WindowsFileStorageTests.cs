@@ -77,6 +77,7 @@ public sealed class WindowsFileStorageTests
 
         var reloadedMetadata = await CreateStorage().GetMetadataAsync(stored.Id);
         Assert.AreEqual(stored, reloadedMetadata);
+        Assert.IsTrue(await storage.VerifyIntegrityAsync(stored.Id));
 
         await using var opened = await storage.OpenReadAsync(stored.Id);
         using var output = new MemoryStream();
@@ -152,8 +153,30 @@ public sealed class WindowsFileStorageTests
 
         Assert.IsNull(await storage.GetMetadataAsync(Guid.NewGuid()));
         Assert.IsNull(await storage.GetMetadataAsync(Guid.Empty));
+        Assert.IsFalse(await storage.VerifyIntegrityAsync(Guid.NewGuid()));
+        Assert.IsFalse(await storage.VerifyIntegrityAsync(Guid.Empty));
         await Assert.ThrowsExactlyAsync<FileNotFoundException>(async () =>
             await storage.OpenReadAsync(Guid.NewGuid()));
+    }
+
+    [TestMethod]
+    public async Task VerifyIntegrityAsync_ReturnsFalseWhenStoredBytesAreChanged()
+    {
+        var storage = CreateStorage();
+        var editionId = Guid.NewGuid();
+        var stored = await storage.StoreOriginalAsync(
+            editionId,
+            "original.pdf",
+            "application/pdf",
+            new MemoryStream([1, 2, 3, 4, 5]));
+
+        var contentPath = Path.Combine(
+            _paths.OriginalsDirectory,
+            editionId.ToString("N"),
+            $"{stored.Id:N}.bin");
+        await File.WriteAllBytesAsync(contentPath, [1, 2, 3, 4, 6]);
+
+        Assert.IsFalse(await storage.VerifyIntegrityAsync(stored.Id));
     }
 
     [TestMethod]
