@@ -19,6 +19,7 @@ public sealed class WindowsApplicationServices
         DocumentArchiveService documentArchive,
         IDocumentCatalogRepository documentCatalog,
         WindowsDocumentStorageReconciliation documentStorageReconciliation,
+        DocumentFileRecoveryService documentFileRecovery,
         WindowsApplicationLogger logger,
         WindowsErrorHandler errorHandler,
         ICalculationModuleRegistry calculationModules)
@@ -29,6 +30,7 @@ public sealed class WindowsApplicationServices
         DocumentArchive = documentArchive;
         DocumentCatalog = documentCatalog;
         DocumentStorageReconciliation = documentStorageReconciliation;
+        DocumentFileRecovery = documentFileRecovery;
         Logger = logger;
         ErrorHandler = errorHandler;
         CalculationModules = calculationModules;
@@ -45,6 +47,8 @@ public sealed class WindowsApplicationServices
     public IDocumentCatalogRepository DocumentCatalog { get; }
 
     public WindowsDocumentStorageReconciliation DocumentStorageReconciliation { get; }
+
+    public DocumentFileRecoveryService DocumentFileRecovery { get; }
 
     public WindowsApplicationLogger Logger { get; }
 
@@ -64,6 +68,8 @@ public sealed class WindowsApplicationServices
         var documentArchive = new DocumentArchiveService(fileStorage, acquisitionRepository);
         IDocumentCatalogRepository documentCatalog = new SqliteDocumentCatalogRepository(database);
         var documentStorageReconciliation = new WindowsDocumentStorageReconciliation(storagePaths, database);
+        var documentFileRecovery = new DocumentFileRecoveryService(
+            fileStorage, new SqliteDocumentFileRecoveryRepository(database));
 
         // No production calculation module exists yet. Do not register a fake
         // Parking implementation merely to populate the application registry.
@@ -84,6 +90,7 @@ public sealed class WindowsApplicationServices
             documentArchive,
             documentCatalog,
             documentStorageReconciliation,
+            documentFileRecovery,
             logger,
             errorHandler,
             calculationModules);
