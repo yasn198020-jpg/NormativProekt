@@ -178,8 +178,9 @@ public sealed class DocumentArchiveServiceTests
         Assert.AreEqual(SourceVerificationStatus.PendingReview, result.Sources[0].VerificationStatus);
         Assert.AreEqual(DocumentAcquisitionTransport.Https, result.Sources[0].Transport);
         Assert.IsNotNull(result.OriginalFile);
-        Assert.AreEqual(stored.Id, result.OriginalFile.Id);
-        Assert.AreEqual(stored.Sha256, result.OriginalFile.Sha256);
+        var originalFile = result.OriginalFile!;
+        Assert.AreEqual(stored.Id, originalFile.Id);
+        Assert.AreEqual(stored.Sha256, originalFile.Sha256);
 
         Assert.AreEqual(0, (await catalog.SearchAsync("нет такого документа")).Count);
     }
