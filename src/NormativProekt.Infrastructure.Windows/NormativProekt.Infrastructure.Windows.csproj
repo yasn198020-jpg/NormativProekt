@@ -6,6 +6,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="PdfPig" />
+    <PackageReference Include="PDFtoImage" />
+    <PackageReference Include="TesseractOCR" />
+    <PackageReference Include="TesseractOCR.Languages.Russian" />
     <ProjectReference Include="..\NormativProekt.Core\NormativProekt.Core.csproj" />
   </ItemGroup>
 </Project>
