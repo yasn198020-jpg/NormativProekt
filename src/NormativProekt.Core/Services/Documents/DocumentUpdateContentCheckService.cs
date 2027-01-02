@@ -80,9 +80,16 @@ public sealed class DocumentUpdateContentCheckService
         {
             download = await _source.DownloadAsync(candidate.Reference, cancellationToken);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (artifactId is { } pendingId && !artifactCataloged)
+                await _candidateStorage!.DeleteUnregisteredAsync(candidate.Id, pendingId, CancellationToken.None);
+            throw;
+        }
         catch (Exception exception)
         {
+            if (artifactId is { } pendingId && !artifactCataloged)
+                await _candidateStorage!.DeleteUnregisteredAsync(candidate.Id, pendingId, cancellationToken);
             var failed = new DocumentUpdateContentCheck(candidate.Id, checkedAt,
                 DocumentUpdateContentCheckStatus.DownloadFailed,
                 baselineEditionId: baselineEntry?.Edition.Id, baselineFileId: baselineFile?.Id,
@@ -120,7 +127,7 @@ public sealed class DocumentUpdateContentCheckService
                 var artifact = new DocumentCandidateArtifact(candidate.Id, checkedAt, download.FileName,
                     download.MediaType, length, sha256, download.SourceUri, download.Transport, newArtifactId);
                 await _artifacts.AddAsync(artifact, cancellationToken);
-                artifactId = newArtifactId;
+                artifactCataloged = true;
             }
             else
             {
