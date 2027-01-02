@@ -22,7 +22,7 @@ public sealed class PdfToImageTesseractOcr : IPdfPageOcr
     public PdfToImageTesseractOcr(string? dataPath = null)
     {
         _dataPath = string.IsNullOrWhiteSpace(dataPath)
-            ? AppContext.BaseDirectory
+            ? Path.Combine(AppContext.BaseDirectory, "tessdata")
             : Path.GetFullPath(dataPath);
     }
 
