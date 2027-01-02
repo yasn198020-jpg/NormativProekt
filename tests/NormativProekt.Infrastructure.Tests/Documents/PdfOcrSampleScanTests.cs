@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Runtime.Versioning;
 using SkiaSharp;
 using NormativProekt.Core.Domain.Documents;
 using NormativProekt.Infrastructure.Windows.Documents;
@@ -7,6 +8,7 @@ using NormativProekt.Infrastructure.Windows.Documents;
 namespace NormativProekt.Infrastructure.Tests.Documents;
 
 [TestClass]
+[SupportedOSPlatform("windows")]
 public sealed class PdfOcrSampleScanTests
 {
     [TestMethod]
@@ -46,15 +48,14 @@ public sealed class PdfOcrSampleScanTests
             using var paint = new SKPaint
             {
                 Color = SKColors.Black,
-                Typeface = typeface,
-                TextSize = 76,
                 IsAntialias = true
             };
-            canvas.DrawText("ТЕСТОВЫЙ ДОКУМЕНТ", 90, 300, paint);
-            paint.TextSize = 64;
-            canvas.DrawText("Нормативные требования", 90, 430, paint);
-            paint.TextSize = 48;
-            canvas.DrawText("Проверка распознавания русского текста.", 90, 540, paint);
+            using var titleFont = new SKFont(typeface, 76);
+            using var headingFont = new SKFont(typeface, 64);
+            using var bodyFont = new SKFont(typeface, 48);
+            canvas.DrawText("ТЕСТОВЫЙ ДОКУМЕНТ", 90, 300, titleFont, paint);
+            canvas.DrawText("Нормативные требования", 90, 430, headingFont, paint);
+            canvas.DrawText("Проверка распознавания русского текста.", 90, 540, bodyFont, paint);
         }
 
         using var image = SKImage.FromBitmap(bitmap);
