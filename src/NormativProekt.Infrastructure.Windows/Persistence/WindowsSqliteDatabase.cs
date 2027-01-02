@@ -4,8 +4,8 @@ using NormativProekt.Infrastructure.Windows.Storage;
 namespace NormativProekt.Infrastructure.Windows.Persistence;
 
 /// <summary>
-/// Opens the local SQLite database for this Windows installation.
-/// Database files are created under the approved Windows data root.
+/// Opens and initializes the local SQLite database for this Windows installation.
+/// Schema changes are applied once and recorded in the database itself.
 /// </summary>
 public sealed class WindowsSqliteDatabase
 {
@@ -36,7 +36,6 @@ public sealed class WindowsSqliteDatabase
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-
         Directory.CreateDirectory(_paths.DatabaseDirectory);
 
         var connection = new SqliteConnection(_connectionString);
@@ -51,4 +50,152 @@ public sealed class WindowsSqliteDatabase
             throw;
         }
     }
+
+    /// <summary>
+    /// Applies all pending schema migrations atomically.
+    /// Safe to call on every application startup.
+    /// </summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using (var historyCommand = connection.CreateCommand())
+        {
+            historyCommand.CommandText = """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER NOT NULL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    applied_at_utc TEXT NOT NULL
+                );
+                """;
+            await historyCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await ApplyMigrationAsync(
+            connection,
+            1,
+            "Initial regulatory document catalog",
+            InitialCatalogSchema,
+            cancellationToken);
+    }
+
+    private static async Task ApplyMigrationAsync(
+        SqliteConnection connection,
+        int version,
+        string name,
+        string sql,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        await using (var checkCommand = connection.CreateCommand())
+        {
+            checkCommand.Transaction = (SqliteTransaction)transaction;
+            checkCommand.CommandText =
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = $version;";
+            checkCommand.Parameters.AddWithValue("$version", version);
+            var exists = Convert.ToInt32(
+                await checkCommand.ExecuteScalarAsync(cancellationToken));
+
+            if (exists != 0)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return;
+            }
+        }
+
+        await using (var migrationCommand = connection.CreateCommand())
+        {
+            migrationCommand.Transaction = (SqliteTransaction)transaction;
+            migrationCommand.CommandText = sql;
+            await migrationCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var recordCommand = connection.CreateCommand())
+        {
+            recordCommand.Transaction = (SqliteTransaction)transaction;
+            recordCommand.CommandText = """
+                INSERT INTO schema_migrations (version, name, applied_at_utc)
+                VALUES ($version, $name, $appliedAtUtc);
+                """;
+            recordCommand.Parameters.AddWithValue("$version", version);
+            recordCommand.Parameters.AddWithValue("$name", name);
+            recordCommand.Parameters.AddWithValue(
+                "$appliedAtUtc",
+                DateTimeOffset.UtcNow.ToString("O"));
+            await recordCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private const string InitialCatalogSchema = """
+        CREATE TABLE normative_documents (
+            id TEXT NOT NULL PRIMARY KEY,
+            designation TEXT NOT NULL,
+            title TEXT NOT NULL,
+            created_at_utc TEXT NOT NULL,
+            updated_at_utc TEXT NOT NULL
+        );
+
+        CREATE INDEX ix_normative_documents_designation
+            ON normative_documents (designation);
+
+        CREATE TABLE document_editions (
+            id TEXT NOT NULL PRIMARY KEY,
+            document_id TEXT NOT NULL,
+            edition_label TEXT NULL,
+            adopted_on TEXT NULL,
+            published_on TEXT NULL,
+            effective_from TEXT NULL,
+            ceased_on TEXT NULL,
+            created_at_utc TEXT NOT NULL,
+            FOREIGN KEY (document_id) REFERENCES normative_documents (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT
+        );
+
+        CREATE INDEX ix_document_editions_document_id
+            ON document_editions (document_id);
+
+        CREATE TABLE document_sources (
+            id TEXT NOT NULL PRIMARY KEY,
+            edition_id TEXT NOT NULL,
+            locator TEXT NOT NULL,
+            source_type INTEGER NOT NULL,
+            retrieved_at_utc TEXT NOT NULL,
+            content_sha256 TEXT NULL,
+            verification_status INTEGER NOT NULL,
+            acquisition_uri TEXT NULL,
+            transport INTEGER NULL,
+            FOREIGN KEY (edition_id) REFERENCES document_editions (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT,
+            CHECK ((acquisition_uri IS NULL AND transport IS NULL) OR
+                   (acquisition_uri IS NOT NULL AND transport IS NOT NULL)),
+            CHECK (content_sha256 IS NULL OR
+                   (length(content_sha256) = 64 AND content_sha256 NOT GLOB '*[^0-9a-f]*'))
+        );
+
+        CREATE INDEX ix_document_sources_edition_id
+            ON document_sources (edition_id);
+
+        CREATE TABLE stored_document_files (
+            id TEXT NOT NULL PRIMARY KEY,
+            edition_id TEXT NOT NULL,
+            kind INTEGER NOT NULL,
+            file_name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            length INTEGER NOT NULL CHECK (length >= 0),
+            sha256 TEXT NOT NULL CHECK (
+                length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
+            stored_at_utc TEXT NOT NULL,
+            FOREIGN KEY (edition_id) REFERENCES document_editions (id)
+                ON UPDATE RESTRICT ON DELETE RESTRICT
+        );
+
+        CREATE INDEX ix_stored_document_files_edition_id
+            ON stored_document_files (edition_id);
+
+        CREATE UNIQUE INDEX ux_stored_document_files_original_per_edition
+            ON stored_document_files (edition_id)
+            WHERE kind = 1;
+        """;
 }

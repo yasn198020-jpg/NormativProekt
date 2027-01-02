@@ -53,11 +53,7 @@ public sealed class WindowsApplicationServices
         ICalculationModuleRegistry calculationModules =
             new CalculationModuleRegistry(Array.Empty<ICalculationModule>());
 
-        await using (var connection = await database.OpenConnectionAsync(cancellationToken))
-        {
-            // Opening the database is the only database initialization in this stage.
-            // Domain tables and schema migrations are intentionally deferred.
-        }
+        await database.InitializeAsync(cancellationToken);
 
         await logger.LogInformationAsync(
             "APP_STARTUP_COMPLETED",
