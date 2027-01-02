@@ -120,6 +120,26 @@ public sealed class PdfOcrFallbackTextExtractorTests
     }
 
     [TestMethod]
+    public async Task ExtractAsync_WhenOcrFailsOnMixedPdf_PreservesSelectablePagesAndReportsDiagnostic()
+    {
+        var source = new FakeTextExtractor(new PdfTextExtractionResult(
+            PdfTextExtractionStatus.Succeeded,
+            new[] { "Selectable legal text", string.Empty },
+            "Fake PDF text"));
+        var ocr = new FakePageOcr((_, _, _, _, _) => throw new InvalidOperationException("missing traineddata"));
+        var extractor = new PdfOcrFallbackTextExtractor(source, ocr);
+
+        var result = await extractor.ExtractAsync(new MemoryStream(new byte[] { 1 }));
+
+        Assert.AreEqual(PdfTextExtractionStatus.Succeeded, result.Status);
+        Assert.AreEqual("Selectable legal text", result.PageTexts[0]);
+        Assert.AreEqual(string.Empty, result.PageTexts[1]);
+        StringAssert.Contains(result.Diagnostic!, "missing traineddata");
+        Assert.IsNotNull(result.OcrMetadata);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(result.OcrMetadata.Pages[0].Diagnostic));
+    }
+
+    [TestMethod]
     public async Task ExtractAsync_DoesNotInvokeOcrWhenEveryPageHasSelectableText()
     {
         var source = new FakeTextExtractor(new PdfTextExtractionResult(
