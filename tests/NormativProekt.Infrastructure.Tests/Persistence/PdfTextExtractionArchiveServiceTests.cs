@@ -93,6 +93,48 @@ public sealed class PdfTextExtractionArchiveServiceTests
     }
 
     [TestMethod]
+    public async Task ExtractAndStoreAsync_PersistsOcrEngineAndPageConfidenceMetadata()
+    {
+        var original = await StoreAndRegisterOriginalAsync(CreatePdf("OCR archive metadata"));
+        var extraction = new PdfTextExtractionResult(
+            PdfTextExtractionStatus.Succeeded,
+            new[] { "Распознанный текст нормативного документа" },
+            "PdfPig; Tesseract OCR 5.5.0",
+            metadata: null,
+            ocrMetadata: new PdfOcrMetadata(
+                "Tesseract OCR",
+                "5.5.0",
+                "rus",
+                300,
+                new[] { new PdfOcrPageMetadata(0, 92.4f, null) }));
+        var service = new PdfTextExtractionArchiveService(
+            _storage,
+            new FixedPdfTextExtractor(extraction),
+            new SqlitePdfTextExtractionRepository(_database));
+
+        var result = await service.ExtractAndStoreAsync(original.Id);
+
+        Assert.IsNotNull(result.DerivedFile);
+        await using var connection = await _database.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT ocr_metadata_json
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId;
+            """;
+        command.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        var json = (string?)await command.ExecuteScalarAsync();
+        Assert.IsNotNull(json);
+        using var metadata = JsonDocument.Parse(json);
+        Assert.AreEqual("Tesseract OCR", metadata.RootElement.GetProperty("Engine").GetString());
+        Assert.AreEqual("rus", metadata.RootElement.GetProperty("Languages").GetString());
+        Assert.AreEqual(300, metadata.RootElement.GetProperty("Dpi").GetInt32());
+        var page = metadata.RootElement.GetProperty("Pages")[0];
+        Assert.AreEqual(0, page.GetProperty("PageIndex").GetInt32());
+        Assert.AreEqual(92.4f, page.GetProperty("MeanConfidence").GetSingle());
+    }
+
+    [TestMethod]
     public async Task ExtractAndStoreAsync_WhenCatalogCommitFails_PreservesDerivedFileForReconciliation()
     {
         var original = await StoreAndRegisterOriginalAsync(CreatePdf("Persisted payload before catalog commit"));
@@ -432,6 +474,15 @@ public sealed class PdfTextExtractionArchiveServiceTests
         command.Parameters.AddWithValue("$editionId", _editionId.ToString("D"));
         command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync();
+    }
+
+    private sealed class FixedPdfTextExtractor(PdfTextExtractionResult result) : IPdfTextExtractor
+    {
+        public Task<PdfTextExtractionResult> ExtractAsync(Stream pdfContent, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(result);
+        }
     }
 
     private sealed class UnexpectedPdfTextExtractor : IPdfTextExtractor
