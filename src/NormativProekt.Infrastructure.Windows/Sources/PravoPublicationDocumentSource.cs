@@ -234,7 +234,12 @@ public sealed class PravoPublicationDocumentSource : IRegulatoryDocumentSource
 
         try
         {
-            var finalUri = response.RequestMessage?.RequestUri ?? requestUri;
+            // Custom handlers used by tests may not populate RequestMessage.
+            // Preserve the actual URI used for this request so transport provenance
+            // cannot incorrectly fall back to the original HTTPS URI.
+            response.RequestMessage ??= request;
+
+            var finalUri = response.RequestMessage.RequestUri ?? requestUri;
             if (!string.Equals(finalUri.Host, BaseUri.Host, StringComparison.OrdinalIgnoreCase) ||
                 !finalUri.IsDefaultPort ||
                 !string.IsNullOrEmpty(finalUri.UserInfo) ||
