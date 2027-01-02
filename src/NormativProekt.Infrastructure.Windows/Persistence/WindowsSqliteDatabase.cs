@@ -83,6 +83,13 @@ public sealed class WindowsSqliteDatabase
             "PDF text extraction provenance",
             PdfTextExtractionSchema,
             cancellationToken);
+
+        await ApplyMigrationAsync(
+            connection,
+            3,
+            "PDF document metadata",
+            PdfDocumentMetadataSchema,
+            cancellationToken);
     }
 
     private static async Task ApplyMigrationAsync(
@@ -135,6 +142,11 @@ public sealed class WindowsSqliteDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+
+    private const string PdfDocumentMetadataSchema = """
+        ALTER TABLE document_text_extractions
+            ADD COLUMN metadata_json TEXT NULL;
+        """;
 
     private const string PdfTextExtractionSchema = """
         CREATE TABLE document_text_extractions (
