@@ -128,14 +128,6 @@ public sealed class WindowsSqliteDatabaseTests
             """;
         Assert.AreEqual(1, Convert.ToInt32(await sourceCodeColumnCommand.ExecuteScalarAsync()));
 
-        await using var sourceCodeColumnCommand = connection.CreateCommand();
-        sourceCodeColumnCommand.CommandText = """
-            SELECT COUNT(*)
-            FROM pragma_table_info('document_sources')
-            WHERE name = 'source_code';
-            """;
-        Assert.AreEqual(1, Convert.ToInt32(await sourceCodeColumnCommand.ExecuteScalar()));
-
         await using var migrationCommand = connection.CreateCommand();
         migrationCommand.CommandText =
             "SELECT COUNT(*) FROM schema_migrations WHERE version IN (1, 2, 3, 4, 5, 6);";
