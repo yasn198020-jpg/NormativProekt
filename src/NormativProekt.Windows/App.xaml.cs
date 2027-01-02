@@ -1,4 +1,6 @@
 using System.Windows;
+using NormativProekt.Infrastructure.Windows.Logging;
+using NormativProekt.Infrastructure.Windows.Storage;
 
 namespace NormativProekt.Windows;
 
@@ -23,9 +25,9 @@ public partial class App : Application
 
             try
             {
-                var storagePaths = new Infrastructure.Windows.Storage.WindowsStoragePaths();
-                var logger = new Infrastructure.Windows.Logging.WindowsApplicationLogger(storagePaths);
-                var errorHandler = new Infrastructure.Windows.Logging.WindowsErrorHandler(logger);
+                var storagePaths = new WindowsStoragePaths();
+                var logger = new WindowsApplicationLogger(storagePaths);
+                var errorHandler = new WindowsErrorHandler(logger);
                 var operationError = await errorHandler.HandleAsync(
                     "APP_STARTUP_FAILED",
                     exception);
