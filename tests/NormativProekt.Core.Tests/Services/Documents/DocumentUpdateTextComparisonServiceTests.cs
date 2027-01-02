@@ -28,7 +28,7 @@ public sealed class DocumentUpdateTextComparisonServiceTests
     {
         var source = new FakeSource();
         var repository = new FakeComparisons();
-        var service = new DocumentUpdateTextComparisonService(source, new FakeCatalog(), new FakeFiles(),
+        var service = new DocumentUpdateTextComparisonService(source, new FakeCatalog(), new FakeFiles(Guid.NewGuid()),
             new FakeTextExtractions(null), new FakeExtractor("candidate"), repository);
 
         var result = await service.CompareAsync(CreateCandidate(null));
