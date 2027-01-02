@@ -94,7 +94,7 @@ public sealed class DocumentUpdateContentCheckService
 
         long length;
         string sha256;
-        Guid? artifactId = null;
+        Guid? artifactId = null;\n        var artifactCataloged = false;
         try
         {
             if (_artifacts is not null && _candidateStorage is not null)
@@ -105,7 +105,7 @@ public sealed class DocumentUpdateContentCheckService
                     await _candidateStorage.StoreAsync(candidate.Id, newArtifactId, download.Content, cancellationToken);
                 }
                 await using var saved = await _candidateStorage.OpenReadAsync(candidate.Id, newArtifactId, cancellationToken);
-                (length, sha256) = await CalculateHashAsync(saved, cancellationToken);
+                var signature = new byte[5];\n                var signatureRead = await saved.ReadAsync(signature.AsMemory(), cancellationToken);\n                if (signatureRead != 5 || !signature.AsSpan().SequenceEqual("%PDF-"u8))\n                    throw new InvalidDataException("Downloaded content does not have a PDF signature.");\n                saved.Position = 0;\n                (length, sha256) = await CalculateHashAsync(saved, cancellationToken);
                 if (download.ContentLength is not null && download.ContentLength.Value != length)
                     throw new InvalidDataException("Downloaded byte length does not match the provider-declared content length.");
                 if (download.SourceUri is null || download.Transport is null)
