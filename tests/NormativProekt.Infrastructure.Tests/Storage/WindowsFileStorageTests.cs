@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using NormativProekt.Core.Contracts;
 using NormativProekt.Infrastructure.Windows.Storage;
+using NormativProekt.Infrastructure.Windows.Persistence;
 
 namespace NormativProekt.Infrastructure.Tests.Storage;
 
@@ -230,6 +231,63 @@ public sealed class WindowsFileStorageTests
                 stream));
 
         Assert.IsFalse(Directory.Exists(_rootDirectory));
+    }
+
+    [TestMethod]
+    public async Task Reconciliation_FindsPayloadWithoutCatalogRowAndPreservesIt()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var storage = CreateStorage();
+        var editionId = Guid.NewGuid();
+        var bytes = new byte[] { 10, 20, 30, 40, 50 };
+        var stored = await storage.StoreOriginalAsync(
+            editionId,
+            "orphan-original.pdf",
+            "application/pdf",
+            new MemoryStream(bytes));
+
+        var reconciliation = new WindowsDocumentStorageReconciliation(_paths, database);
+        var found = await reconciliation.FindUncatalogedFilesAsync();
+
+        Assert.AreEqual(1, found.Count);
+        Assert.AreEqual(stored.Id, found[0].Id);
+        Assert.AreEqual(editionId, found[0].EditionId);
+        Assert.AreEqual(StoredDocumentFileKind.Original, found[0].Kind);
+        Assert.AreEqual((long)bytes.Length, found[0].ActualLength);
+        Assert.AreEqual(
+            Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+            found[0].ActualSha256);
+        Assert.AreEqual(stored, found[0].Metadata);
+        Assert.IsTrue(await storage.VerifyIntegrityAsync(stored.Id));
+    }
+
+    [TestMethod]
+    public async Task Reconciliation_FindsPayloadEvenWhenMetadataIndexIsMissing()
+    {
+        var database = new WindowsSqliteDatabase(_paths);
+        await database.InitializeAsync();
+        var editionId = Guid.NewGuid();
+        var fileId = Guid.NewGuid();
+        var bytes = new byte[] { 7, 8, 9 };
+        var editionDirectory = Path.Combine(_paths.OriginalsDirectory, editionId.ToString("N"));
+        Directory.CreateDirectory(editionDirectory);
+        await File.WriteAllBytesAsync(
+            Path.Combine(editionDirectory, $"{fileId:N}.bin"), bytes);
+
+        var reconciliation = new WindowsDocumentStorageReconciliation(_paths, database);
+        var found = await reconciliation.FindUncatalogedFilesAsync();
+
+        Assert.AreEqual(1, found.Count);
+        Assert.AreEqual(fileId, found[0].Id);
+        Assert.AreEqual(editionId, found[0].EditionId);
+        Assert.IsNull(found[0].Metadata);
+        Assert.AreEqual((long)bytes.Length, found[0].ActualLength);
+        Assert.AreEqual(
+            Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+            found[0].ActualSha256);
+        CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(
+            Path.Combine(editionDirectory, $"{fileId:N}.bin")));
     }
 
     private WindowsFileStorage CreateStorage() => new(_paths);
