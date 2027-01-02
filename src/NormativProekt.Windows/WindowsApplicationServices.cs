@@ -1,5 +1,6 @@
 using NormativProekt.Core.Contracts;
 using NormativProekt.Core.Modules;
+using NormativProekt.Infrastructure.Windows.Documents;
 using NormativProekt.Infrastructure.Windows.Logging;
 using NormativProekt.Infrastructure.Windows.Persistence;
 using NormativProekt.Infrastructure.Windows.Storage;
@@ -15,6 +16,7 @@ public sealed class WindowsApplicationServices
         WindowsStoragePaths storagePaths,
         WindowsSqliteDatabase database,
         IFileStorage fileStorage,
+        DocumentArchiveService documentArchive,
         WindowsApplicationLogger logger,
         WindowsErrorHandler errorHandler,
         ICalculationModuleRegistry calculationModules)
@@ -22,6 +24,7 @@ public sealed class WindowsApplicationServices
         StoragePaths = storagePaths;
         Database = database;
         FileStorage = fileStorage;
+        DocumentArchive = documentArchive;
         Logger = logger;
         ErrorHandler = errorHandler;
         CalculationModules = calculationModules;
@@ -32,6 +35,8 @@ public sealed class WindowsApplicationServices
     public WindowsSqliteDatabase Database { get; }
 
     public IFileStorage FileStorage { get; }
+
+    public DocumentArchiveService DocumentArchive { get; }
 
     public WindowsApplicationLogger Logger { get; }
 
@@ -47,6 +52,8 @@ public sealed class WindowsApplicationServices
         var errorHandler = new WindowsErrorHandler(logger);
         var database = new WindowsSqliteDatabase(storagePaths);
         var fileStorage = new WindowsFileStorage(storagePaths);
+        var acquisitionRepository = new SqliteDocumentAcquisitionRepository(database);
+        var documentArchive = new DocumentArchiveService(fileStorage, acquisitionRepository);
 
         // No production calculation module exists yet. Do not register a fake
         // Parking implementation merely to populate the application registry.
@@ -64,6 +71,7 @@ public sealed class WindowsApplicationServices
             storagePaths,
             database,
             fileStorage,
+            documentArchive,
             logger,
             errorHandler,
             calculationModules);
