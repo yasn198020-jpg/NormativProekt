@@ -314,7 +314,7 @@ public sealed class WindowsFileStorageTests
             issue.Kind == DocumentStorageIssueKind.UnexpectedPayloadPath &&
             issue.Path.EndsWith("not-a-guid.bin", StringComparison.Ordinal)));
         Assert.IsTrue(report.Issues.Any(issue =>
-            issue.Kind == DocumentStorageIssueKind.TemporaryPayloadArtifact &&
+            issue.Kind == DocumentStorageIssueKind.TemporaryStorageArtifact &&
             issue.Path == temporaryPath));
         Assert.IsTrue(File.Exists(temporaryPath));
     }
