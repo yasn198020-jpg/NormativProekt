@@ -131,6 +131,46 @@ public sealed class PdfTextExtractionArchiveServiceTests
             """;
         verifyCommand.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
         Assert.AreEqual(0L, (long)(await verifyCommand.ExecuteScalarAsync())!);
+
+        // Simulate resolving the catalog inconsistency, then retry using the exact
+        // preserved extraction result instead of parsing or rewriting either file.
+        await using (var restoreConnection = await _database.OpenConnectionAsync())
+        await using (var restoreCommand = restoreConnection.CreateCommand())
+        {
+            restoreCommand.CommandText = """
+                INSERT INTO stored_document_files
+                    (id, edition_id, kind, file_name, media_type, length, sha256, stored_at_utc)
+                VALUES
+                    ($id, $editionId, $kind, $fileName, $mediaType, $length, $sha256, $storedAt);
+                """;
+            restoreCommand.Parameters.AddWithValue("$id", original.Id.ToString("D"));
+            restoreCommand.Parameters.AddWithValue("$editionId", original.EditionId.ToString("D"));
+            restoreCommand.Parameters.AddWithValue("$kind", (int)original.Kind);
+            restoreCommand.Parameters.AddWithValue("$fileName", original.FileName);
+            restoreCommand.Parameters.AddWithValue("$mediaType", original.MediaType);
+            restoreCommand.Parameters.AddWithValue("$length", original.Length);
+            restoreCommand.Parameters.AddWithValue("$sha256", original.Sha256);
+            restoreCommand.Parameters.AddWithValue("$storedAt", original.StoredAtUtc.ToString("O", CultureInfo.InvariantCulture));
+            Assert.AreEqual(1, await restoreCommand.ExecuteNonQueryAsync());
+        }
+
+        var recovered = await CreateService().RecoverPersistenceFailureAsync(captured!);
+        Assert.AreEqual(original.Id, recovered.OriginalFile.Id);
+        Assert.AreEqual(captured!.DerivedFile.Id, recovered.DerivedFile!.Id);
+        Assert.AreEqual(captured.ExtractedAtUtc, recovered.ExtractedAtUtc);
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(original.Id));
+        Assert.IsTrue(await _storage.VerifyIntegrityAsync(recovered.DerivedFile.Id));
+
+        await using var recoveredConnection = await _database.OpenConnectionAsync();
+        await using var recoveredCommand = recoveredConnection.CreateCommand();
+        recoveredCommand.CommandText = """
+            SELECT COUNT(*)
+            FROM document_text_extractions
+            WHERE original_file_id = $originalId AND derived_file_id = $derivedId;
+            """;
+        recoveredCommand.Parameters.AddWithValue("$originalId", original.Id.ToString("D"));
+        recoveredCommand.Parameters.AddWithValue("$derivedId", recovered.DerivedFile.Id.ToString("D"));
+        Assert.AreEqual(1L, (long)(await recoveredCommand.ExecuteScalarAsync())!);
     }
 
     [TestMethod]
