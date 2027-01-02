@@ -114,6 +114,68 @@ public sealed class WindowsFileStorage : IFileStorage
             FileOptions.Asynchronous | FileOptions.SequentialScan);
     }
 
+    public async Task<bool> VerifyIntegrityAsync(
+        Guid fileId,
+        CancellationToken cancellationToken = default)
+    {
+        var metadata = await GetMetadataAsync(fileId, cancellationToken);
+        if (metadata is null)
+        {
+            return false;
+        }
+
+        var contentPath = GetContentPath(metadata);
+        if (!File.Exists(contentPath))
+        {
+            return false;
+        }
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        long length = 0;
+
+        try
+        {
+            await using var input = new FileStream(
+                contentPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                BufferSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+            while (true)
+            {
+                var bytesRead = await input.ReadAsync(
+                    buffer.AsMemory(0, BufferSize),
+                    cancellationToken);
+                if (bytesRead == 0)
+                {
+                    break;
+                }
+
+                hash.AppendData(buffer, 0, bytesRead);
+                length = checked(length + bytesRead);
+            }
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
+
+        var actualSha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        return length == metadata.Length &&
+               string.Equals(actualSha256, metadata.Sha256, StringComparison.Ordinal);
+    }
+
     private async Task<StoredDocumentFile> StoreAsync(
         Guid editionId,
         StoredDocumentFileKind kind,
