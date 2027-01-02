@@ -67,12 +67,15 @@ public sealed class PdfToImageTesseractOcr : IPdfPageOcr
                 var imageBytes = encoded.ToArray();
 
                 using var image = Image.LoadFromMemory(imageBytes);
-                using var page = engine.Process(image);
-                results.Add(new PdfOcrPageResult(
-                    pageIndex,
-                    page.Text ?? string.Empty,
-                    page.MeanConfidence));
+                string recognizedText;
+                float confidence;
+                using (var page = engine.Process(image))
+                {
+                    recognizedText = page.Text ?? string.Empty;
+                    confidence = page.MeanConfidence;
+                }
 
+                results.Add(new PdfOcrPageResult(pageIndex, recognizedText, confidence));
                 engine.ClearAdaptiveClassifier();
             }
 
