@@ -260,8 +260,8 @@ public sealed class PravoPublicationDocumentSource : IRegulatoryDocumentSource
     private static DocumentAcquisitionTransport GetTransport(Uri uri) =>
         uri.Scheme switch
         {
-            Uri.UriSchemeHttps => DocumentAcquisitionTransport.Https,
-            Uri.UriSchemeHttp => DocumentAcquisitionTransport.Http,
+            "https" => DocumentAcquisitionTransport.Https,
+            "http" => DocumentAcquisitionTransport.Http,
             _ => throw new InvalidDataException("The portal returned an unsupported transport scheme.")
         };
 
