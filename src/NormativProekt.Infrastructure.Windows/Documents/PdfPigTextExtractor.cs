@@ -26,26 +26,42 @@ public sealed class PdfPigTextExtractor : IPdfTextExtractor
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var document = PdfDocument.Open(pdfContent);
-        var pageTexts = new List<string>(document.NumberOfPages);
-
-        foreach (var page in document.GetPages())
+        try
         {
+            using var document = PdfDocument.Open(pdfContent);
+            var pageTexts = new List<string>(document.NumberOfPages);
+
+            foreach (var page in document.GetPages())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                pageTexts.Add(ContentOrderTextExtractor.GetText(page));
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
-            pageTexts.Add(ContentOrderTextExtractor.GetText(page));
+
+            var hasText = pageTexts.Any(page => !string.IsNullOrWhiteSpace(page));
+            var result = new PdfTextExtractionResult(
+                hasText ? PdfTextExtractionStatus.Succeeded : PdfTextExtractionStatus.NoTextLayer,
+                pageTexts,
+                ExtractorName,
+                hasText
+                    ? null
+                    : "В PDF не обнаружен извлекаемый текстовый слой. Документ может быть сканом или содержать только изображения; OCR выполняется отдельным этапом.");
+
+            return Task.FromResult(result);
         }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var hasText = pageTexts.Any(page => !string.IsNullOrWhiteSpace(page));
-        var result = new PdfTextExtractionResult(
-            hasText ? PdfTextExtractionStatus.Succeeded : PdfTextExtractionStatus.NoTextLayer,
-            pageTexts,
-            ExtractorName,
-            hasText
-                ? null
-                : "В PDF не обнаружен извлекаемый текстовый слой. Документ может быть сканом или содержать только изображения; OCR выполняется отдельным этапом.");
-
-        return Task.FromResult(result);
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            var result = new PdfTextExtractionResult(
+                PdfTextExtractionStatus.Failed,
+                Array.Empty<string>(),
+                ExtractorName,
+                $"Не удалось разобрать или извлечь текст из PDF: {exception.GetType().Name}: {exception.Message}");
+            return Task.FromResult(result);
+        }
     }
 }
