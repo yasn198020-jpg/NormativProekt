@@ -68,7 +68,7 @@ public sealed class DocumentUpdateTextComparisonService
                 diagnostic: "The archived original failed its length/SHA-256 integrity check."), cancellationToken);
 
         var archivedExtraction = await _textExtractions.GetLatestSuccessfulAsync(original.Id, cancellationToken);
-        if (archivedExtraction is null ||
+        if (archivedExtraction is null || archivedExtraction.OriginalFileId != original.Id ||
             !string.Equals(archivedExtraction.OriginalSha256, original.Sha256, StringComparison.Ordinal))
             return await SaveAsync(new DocumentUpdateTextComparison(candidate.Id, comparedAt,
                 DocumentUpdateTextComparisonStatus.BaselineTextUnavailable, editionId, original.Id,
@@ -87,6 +87,8 @@ public sealed class DocumentUpdateTextComparisonService
             using var reader = new StreamReader(baselineStream, new UTF8Encoding(false, true),
                 detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
             baselineText = await reader.ReadToEndAsync(cancellationToken);
+            if (baselineText.Length != archivedExtraction.CharacterCount)
+                throw new InvalidDataException("The extracted-text character count does not match its catalog metadata.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
@@ -122,7 +124,7 @@ public sealed class DocumentUpdateTextComparisonService
                         diagnostic: "The provider download is not identified as a PDF."), cancellationToken);
 
                 if (download.ContentLength is not null && download.Content.CanSeek &&
-                    download.Content.Length != download.ContentLength.Value)
+                    (download.Content.Length - download.Content.Position) != download.ContentLength.Value)
                     return await SaveAsync(new DocumentUpdateTextComparison(candidate.Id, comparedAt,
                         DocumentUpdateTextComparisonStatus.InvalidDownload, editionId, original.Id, baselineTextFile.Id,
                         acquisitionUri: download.SourceUri, transport: download.Transport,

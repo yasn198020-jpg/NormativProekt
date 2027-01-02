@@ -35,7 +35,7 @@ public static class DocumentTextDiffEngine
 
         var originalLength = original.Length - prefix - suffix;
         var currentLength = current.Length - prefix - suffix;
-        if ((long)(originalLength + 1) * (currentLength + 1) > maximumMatrixCells)
+        if (((long)originalLength + 1) * ((long)currentLength + 1) > maximumMatrixCells)
             return new DocumentTextDiffResult(false, []);
 
         var lcs = new int[originalLength + 1, currentLength + 1];

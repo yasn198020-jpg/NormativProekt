@@ -43,8 +43,8 @@ public sealed class SqliteDocumentUpdateTextComparisonRepository : IDocumentUpda
         command.Parameters.AddWithValue("$baselineTextFile", comparison.BaselineTextFileId?.ToString("D") ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("$baselineHash", comparison.BaselineTextSha256 ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("$candidateHash", comparison.CandidateTextSha256 ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("$baselinePages", comparison.BaselinePageCount is null ? DBNull.Value : comparison.BaselinePageCount.Value);
-        command.Parameters.AddWithValue("$candidatePages", comparison.CandidatePageCount is null ? DBNull.Value : comparison.CandidatePageCount.Value);
+        command.Parameters.AddWithValue("$baselinePages", (object?)comparison.BaselinePageCount ?? DBNull.Value);
+        command.Parameters.AddWithValue("$candidatePages", (object?)comparison.CandidatePageCount ?? DBNull.Value);
         command.Parameters.AddWithValue("$extractor", comparison.CandidateExtractor ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("$segments", JsonSerializer.Serialize(comparison.Segments));
         command.Parameters.AddWithValue("$uri", comparison.AcquisitionUri?.AbsoluteUri ?? (object)DBNull.Value);
