@@ -30,9 +30,11 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
             throw new ArgumentOutOfRangeException(nameof(offset));
 
         var normalizedQuery = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
-        var pattern = normalizedQuery is null ? null : $"%{EscapeLikePattern(normalizedQuery)}%";
 
         await using var connection = await _database.OpenConnectionAsync(cancellationToken);
+        connection.CreateFunction<string, string, int>(
+            "np_contains_ordinal_ignore_case",
+            static (value, search) => value.Contains(search, StringComparison.OrdinalIgnoreCase) ? 1 : 0);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             WITH page AS (
@@ -40,9 +42,9 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
                 FROM document_editions e
                 INNER JOIN normative_documents d ON d.id = e.document_id
                 WHERE
-                    ($pattern IS NULL OR
-                     d.designation COLLATE NOCASE LIKE $pattern ESCAPE '\' OR
-                     d.title COLLATE NOCASE LIKE $pattern ESCAPE '\')
+                    ($query = '' OR
+                     np_contains_ordinal_ignore_case(d.designation, $query) = 1 OR
+                     np_contains_ordinal_ignore_case(d.title, $query) = 1)
                 ORDER BY d.designation COLLATE NOCASE, e.published_on DESC, e.id
                 LIMIT $pageSize OFFSET $offset
             )
@@ -59,7 +61,7 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
             LEFT JOIN stored_document_files f ON f.edition_id = e.id AND f.kind = 1
             ORDER BY d.designation COLLATE NOCASE, e.published_on DESC, e.id, s.id;
             """;
-        command.Parameters.AddWithValue("$pattern", (object?)pattern ?? DBNull.Value);
+        command.Parameters.AddWithValue("$query", normalizedQuery ?? string.Empty);
         command.Parameters.AddWithValue("$pageSize", pageSize);
         command.Parameters.AddWithValue("$offset", offset);
 
@@ -133,11 +135,6 @@ public sealed class SqliteDocumentCatalogRepository : IDocumentCatalogRepository
                 currentDocument, currentEdition, currentSources, currentOriginal));
         }
     }
-
-    private static string EscapeLikePattern(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal);
 
     private static string? ReadNullableString(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
